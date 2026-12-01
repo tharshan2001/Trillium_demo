@@ -6,6 +6,8 @@ It covers **SRS v0.1.0, §3.1 – §3.3.8** and follows the client UI mocks embe
 All data comes from a mock REST API (MSW) that runs in the browser, so no backend is needed. The mock API uses the
 SRS table and column names, so it doubles as a draft contract for the Laravel backend.
 
+Colours, typography, components and layout rules are documented in [design.md](design.md).
+
 ## Run it
 
 ```bash
