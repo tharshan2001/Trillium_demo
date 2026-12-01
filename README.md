@@ -1,0 +1,116 @@
+# Trillium VI – TVI Team Portal (mock UI)
+
+Clickable mock of the **TVI Team Portal** for the Trillium Vocational Institute Training Management Platform.
+It covers **SRS v0.1.0, §3.1 – §3.3.8** and follows the client UI mocks embedded in the SRS.
+
+All data comes from a mock REST API (MSW) that runs in the browser, so no backend is needed. The mock API uses the
+SRS table and column names, so it doubles as a draft contract for the Laravel backend.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build (mock API included)
+npm run lint
+```
+
+Requires Node 20+.
+
+### Demo accounts
+
+Password for every account: `Trillium@2026`
+
+| Role | Email |
+|---|---|
+| TVI Team (counsellor) | sarah.kim@tvi.ca · maria.reyes@tvi.ca · jay.patel@tvi.ca · chris.romero@tvi.ca |
+| TVI Team Manager | michelle.tran@tvi.ca |
+| Management Operator | farah.haddad@tvi.ca |
+| LMS Manager | jason.lee@tvi.ca |
+| Placement Coordinator | maria.santos@tvi.ca |
+
+Counsellors see only their assigned leads. The Team Manager sees the whole team and is the only role that can assign or
+reassign leads. LMS Manager and Placement Coordinator can sign in, but their modules are outside this release, so lead
+pages return *access denied*.
+
+### Demo tools (top bar → **Demo**)
+
+- **Advance 1 hour / 1 business day:** shifts the mock clock so follow-up reminders, overdue alerts and escalations
+  (SRS §3.3.5) can be shown live. Reset the clock to return to real time.
+- **Simulate website lead (API):** posts a lead to `POST /api/public/leads` with an API key and an idempotency key.
+  **Resend last submission** shows that a repeated submission does not create a duplicate.
+- **Reset demo data:** restores the seed data. Data otherwise persists in `localStorage`.
+
+The read-only application page has demo buttons that simulate events owned by other modules: the applicant submitting,
+Finance confirming the deposit, and the contract being signed. Use them to unlock the later pipeline stages.
+
+## What is covered
+
+| SRS | Screen / behaviour |
+|---|---|
+| §3.1 | Login, logout, forgot/reset password, role-based access in the UI and enforced by the API |
+| §3.2 | Dashboard: summary cards, 13-stage pipeline strip, Today's Tasks, Recent Leads, Applicants Requiring Action (+ full Action Centre), Pending Applications, Pending Documents, Recent Activity, My/Team views |
+| §3.3.1 | Add Lead (validation, duplicate check, auto-assignment to the Team Manager) and lead capture API (API key, validation, idempotency) |
+| §3.3.2 | Lead list with search, filters, sorting, pagination, view/edit/reassign actions |
+| §3.3.3 | Lead workspace (Overview) and Edit Lead with field-level update history |
+| §3.3.4 | Pipeline Kanban (drag-and-drop or **Move**) and list view; minimum-requirement checks per stage; reasons/review dates for Lost, Deferred and Inactive; stage history |
+| §3.3.5 | Reassign with reason and history; follow-up reminder timeline in Toronto business hours (holidays included), escalation, no duplicate tasks, open follow-ups move to the new owner |
+| §3.3.6 | Follow-ups (create, edit, reschedule with reason, complete with outcome, cancel, escalate), calls/emails/meetings log, notes, activity timeline, next-action prompt |
+| §3.3.7 | Documents: upload with type/size/content validation, verify/reject (remarks required), replace → new version, version history, archive, restricted access to archived/previous versions |
+| §3.3.8 | Convert to Application with pre-conversion checks, duplicate protection, failed-attempt record, conversion history |
+
+Sidebar items outside this scope open a *planned for a later release* page.
+
+## Decisions to confirm with the client
+
+Where the UI mocks and the SRS text disagree, the mock UI does the following:
+
+| Topic | UI mock | SRS text | Implemented |
+|---|---|---|---|
+| Document upload | PDF, JPG, PNG – 10 MB | Images only – 50 MB | Mock rule. Change `DOCUMENT_UPLOAD` in `src/lib/constants.js` |
+| Pipeline stages | Shows *Qualified* and *Follow Up Required* | 13 stages | The 13 SRS stages. *Follow up required* is a flag and KPI |
+| Edit Lead | Stage and staff editable | Only via Pipeline / Lead Assignment | Read-only, with *Change stage* / *Reassign* shortcuts |
+| Add Lead | Assigned Staff and Current Stage fields | Auto: New Lead → Team Manager | Stage fixed to New Lead. Staff defaults to the manager, and only the manager can change it |
+| Conversion eligibility | *Accepted / Deposit Paid* | Application created when the lead reaches *Application Started* | From *Interested* (SRS order) |
+| Dashboard cards | 4 | 5 | 5 (adds Overdue Tasks) |
+| Lead ID | `L-1001` and `LD-000154` | Unique number | `LD-000154` format |
+
+Other assumptions:
+- An "unassigned" lead is one still assigned to the Team Manager.
+- The escalation recipient is the Management Operator.
+- Lost reasons come from the proposal.
+- WhatsApp and Phone are added as lead sources.
+- Business hours are 9:00–17:00, Mon–Fri, America/Toronto, with Ontario statutory holidays.
+- Manager and operator reminder alerts are batched (one notification per alert type per run) so the inbox stays readable. Counsellors get one notification per task.
+
+## Project structure
+
+```
+src/
+  app/                 router, app shell (sidebar, top bar, notifications, demo tools)
+  components/ui/       shadcn/ui components
+  components/common/   badges, layout cards, form fields, file dropzone
+  features/
+    auth/              login, password reset, auth context, <Can>
+    dashboard/         dashboard, action centre
+    leads/             list, form, workspace tabs, pipeline, assignment, follow-ups, documents, history, conversion
+    tasks/             My Tasks
+  lib/                 API client, permissions, constants, business-time, formatting, query helpers
+  mocks/               MSW worker, handlers, in-memory DB + seed, stage rules, reminder engine
+```
+
+`src/lib/permissions.js` is the single role → permission map, and both the UI and the mock API use it.
+
+## Switching to the Laravel API
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `VITE_API_BASE_URL` to the backend (for example `https://api.tvi.example/api`) and `VITE_USE_MOCKS=false`.
+3. Implement the endpoints in `src/mocks/handlers/*`. Request and response shapes, status codes (401/403/409/422)
+   and the `{ message, errors }` error format are what the UI expects.
+
+The UI talks to the API only through `src/lib/api-client.js` (Bearer token) and the hooks in `src/features/*/api.js`.
+
+## Stack
+
+React 19 · Vite · JavaScript · Tailwind CSS v4 · shadcn/ui (Radix) · React Router 7 · TanStack Query ·
+react-hook-form + zod · dnd-kit · date-fns (+ tz) · MSW · Inter
