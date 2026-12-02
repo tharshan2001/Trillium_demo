@@ -45,7 +45,7 @@ function StageList({ options, value, onChange }) {
             onClick={() => onChange(o.stage.stage_code)}
             className={cn(
               'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors',
-              selected ? 'bg-ink-900 text-white' : 'hover:bg-muted',
+              selected ? 'bg-brand-500 text-white' : 'hover:bg-muted',
               disabled && 'cursor-default font-medium text-foreground hover:bg-transparent',
               muted && !selected && 'text-muted-foreground',
             )}

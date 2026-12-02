@@ -25,22 +25,18 @@ const DEMO_ACCOUNTS = [
 
 export function AuthLayout({ children }) {
   return (
-    <div data-surface="dark" className="relative flex min-h-dvh items-center overflow-hidden bg-ink-950 px-6 py-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 -left-40 size-[36rem] rounded-full bg-brand-600/25 blur-3xl"
-      />
+    <div data-surface="dark" className="relative flex min-h-dvh items-center overflow-hidden bg-[radial-gradient(120%_120%_at_70%_20%,#a8454b_0%,#9a3c43_40%,#7f2a33_100%)] px-6 py-10">
       <div className="relative mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
         <div className="text-white">
           <Logo inverted subtitle="TVI Team Portal" />
           <h1 className="mt-10 max-w-md text-4xl leading-[1.1] font-semibold tracking-tight">
-            Every lead, every follow-up, <span className="text-brand-500">one place.</span>
+            Every lead, every follow-up, one place.
           </h1>
-          <p className="mt-4 max-w-md text-base text-white/70">
+          <p className="mt-4 max-w-md text-base text-white/85">
             Admissions, follow-ups and documents for the Trillium Vocational Institute team, from first inquiry to the first day of class.
           </p>
         </div>
-        <div className="w-full max-w-md justify-self-center rounded-2xl bg-white p-8 text-foreground lg:justify-self-end" data-surface="light">
+        <div className="w-full max-w-md justify-self-center rounded-2xl bg-white p-8 text-foreground shadow-2xl lg:justify-self-end" data-surface="light">
           {children}
         </div>
       </div>
@@ -111,7 +107,7 @@ export function LoginPage() {
             </button>
           </div>
         </Field>
-        <Button type="submit" className="h-10 text-sm" disabled={isSubmitting}>
+        <Button type="submit" className="h-10 bg-brand-700 text-sm hover:bg-brand-800" disabled={isSubmitting}>
           {isSubmitting && <Loader2 className="animate-spin" />} Sign in
         </Button>
         <Link to="/forgot-password" className="text-center text-sm font-medium text-foreground underline underline-offset-2">

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
  */
 const TONES = {
   neutral: 'bg-ink-50 text-ink-700 ring-ink-200',
-  ink: 'bg-ink-900 text-white ring-ink-900',
+  ink: 'bg-brand-500 text-white ring-ink-900',
   brand: 'bg-brand-50 text-brand-700 ring-brand-100',
   blue: 'bg-blue-50 text-blue-800 ring-blue-100',
   green: 'bg-emerald-50 text-emerald-800 ring-emerald-100',

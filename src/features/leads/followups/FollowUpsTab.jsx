@@ -58,7 +58,7 @@ export function FollowUpsTab() {
             onClick={() => setStatus(key)}
             className={cn(
               'rounded-full border px-3 py-1 text-xs font-medium',
-              status === key ? 'border-ink-900 bg-ink-900 text-white' : 'bg-white text-muted-foreground hover:text-foreground',
+              status === key ? 'border-brand-500 bg-brand-500 text-white' : 'bg-white text-muted-foreground hover:text-foreground',
             )}
           >
             {label}

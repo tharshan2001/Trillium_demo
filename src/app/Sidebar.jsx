@@ -26,7 +26,7 @@ export function Sidebar({ onNavigate }) {
           if (!items.length) return null
           return (
             <div key={group.label} className="mb-5">
-              <p className="mb-1 px-3 text-xs font-medium text-white/45">{group.label}</p>
+              <p className="mb-1 px-3 text-xs font-medium text-white/70">{group.label}</p>
               <ul className="space-y-0.5">
                 {items.map(({ label, to, icon: Icon, badgeKey, soon }) => (
                   <li key={to}>
@@ -36,18 +36,18 @@ export function Sidebar({ onNavigate }) {
                       className={({ isActive }) =>
                         cn(
                           'group flex items-center gap-3 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-sidebar-accent hover:text-white',
-                          soon ? 'text-white/50' : 'text-white/80',
-                          isActive && 'bg-sidebar-primary text-white',
+                          soon ? 'text-white/70' : 'text-white/90',
+                          isActive && 'bg-sidebar-primary text-white shadow-sm ring-1 ring-white/10',
                         )
                       }
                     >
-                      {({ isActive }) => (
+                      {() => (
                         <>
-                          <Icon className={cn('size-4 shrink-0', isActive ? 'text-brand-500' : 'text-current')} aria-hidden />
+                          <Icon className="size-4 shrink-0" aria-hidden />
                           <span className="flex-1 truncate">{label}</span>
-                          {soon && <span className="text-[11px] text-white/35">Soon</span>}
+                          {soon && <span className="text-[11px] text-white/60">Soon</span>}
                           {badgeKey && badges[badgeKey] > 0 && (
-                            <span className="tabular rounded-md bg-brand-500 px-1.5 text-[11px] font-semibold text-white" aria-label={`${badges[badgeKey]} overdue`}>
+                            <span className="tabular rounded-md bg-white px-1.5 text-[11px] font-semibold text-brand-600" aria-label={`${badges[badgeKey]} overdue`}>
                               {badges[badgeKey]}
                             </span>
                           )}

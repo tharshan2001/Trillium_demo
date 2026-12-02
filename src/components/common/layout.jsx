@@ -9,12 +9,12 @@ import { cn } from '@/lib/utils'
 export function Logo({ subtitle = 'TVI Team', className, inverted = false }) {
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white">
-        <GraduationCap className="size-5" strokeWidth={2.2} aria-hidden />
+      <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm', inverted ? 'bg-white text-brand-600' : 'bg-brand-500 text-white')}>
+        <GraduationCap className="size-6" strokeWidth={2.2} aria-hidden />
       </div>
       <div className="leading-tight">
         <div className={cn('text-[15px] font-semibold tracking-tight', inverted ? 'text-white' : 'text-foreground')}>Trillium VI</div>
-        <div className={cn('text-xs', inverted ? 'text-white/65' : 'text-muted-foreground')}>{subtitle}</div>
+        <div className={cn('text-xs', inverted ? 'text-white/80' : 'text-muted-foreground')}>{subtitle}</div>
       </div>
     </div>
   )
@@ -79,7 +79,7 @@ export function UserAvatar({ user, name, size = 'md', className }) {
     <span
       title={user?.name ?? name}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-ink-800 font-semibold text-white',
+        'inline-flex shrink-0 items-center justify-center rounded-full bg-brand-500 font-semibold text-white',
         size === 'sm' && 'size-6 text-[10px]',
         size === 'md' && 'size-8 text-xs',
         size === 'lg' && 'size-11 text-sm',
@@ -155,7 +155,7 @@ export function Pager({ meta, onPageChange, label = 'items' }) {
               key={p}
               size="icon-sm"
               variant="ghost"
-              className={cn('tabular', p === meta.page && 'bg-ink-900 text-white hover:bg-ink-800 hover:text-white')}
+              className={cn('tabular', p === meta.page && 'bg-brand-500 text-white hover:bg-brand-600 hover:text-white')}
               onClick={() => onPageChange(p)}
               aria-current={p === meta.page ? 'page' : undefined}
             >

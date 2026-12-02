@@ -48,7 +48,7 @@ export function StageStepper({ lead, canChange, onSelect }) {
                 className={cn('group flex w-full flex-col gap-1.5 rounded-md text-left', Tag === 'button' && 'hover:opacity-80')}
               >
                 <span
-                  className={cn('h-1.5 w-full rounded-full', current ? 'bg-brand-500' : done ? 'bg-ink-800' : 'bg-ink-100 group-hover:bg-ink-200')}
+                  className={cn('h-1.5 w-full rounded-full', current ? 'bg-brand-500' : done ? 'bg-brand-200' : 'bg-ink-100 group-hover:bg-ink-200')}
                   aria-hidden
                 />
                 <span

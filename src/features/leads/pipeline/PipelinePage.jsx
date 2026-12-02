@@ -83,7 +83,7 @@ function Column({ column, onMove, canMove, showOwner, dropState }) {
       aria-label={`${column.stage.stage_name}, ${column.count} leads`}
       className={cn(
         'flex w-64 shrink-0 flex-col rounded-xl bg-ink-50/80 transition-colors',
-        isOver && !blocked && 'bg-ink-100 ring-2 ring-ink-800',
+        isOver && !blocked && 'bg-brand-50 ring-2 ring-brand-500',
         blocked && 'opacity-45',
       )}
     >
@@ -252,7 +252,7 @@ export function PipelinePage() {
                   onClick={() => setView(key)}
                   className={cn(
                     'flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium',
-                    view === key ? 'bg-ink-900 text-white' : 'text-muted-foreground hover:text-foreground',
+                    view === key ? 'bg-brand-500 text-white' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <Icon className="size-4" aria-hidden /> {label}

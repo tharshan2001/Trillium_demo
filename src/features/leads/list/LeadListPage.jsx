@@ -361,7 +361,7 @@ export function LeadListPage() {
           role="region"
           aria-label="Bulk actions"
           data-surface="dark"
-          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink-900 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
+          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-brand-700 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
         >
           <span className="tabular">{selected.length} selected</span>
           <Button size="sm" onClick={() => setBulkOpen(true)}>

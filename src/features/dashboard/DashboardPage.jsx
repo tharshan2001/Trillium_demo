@@ -188,7 +188,7 @@ export function DashboardPage() {
                 role="radio"
                 aria-checked={view === key}
                 onClick={() => setView(key)}
-                className={cn('rounded-md px-3 py-1 text-sm font-medium', view === key ? 'bg-ink-900 text-white' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('rounded-md px-3 py-1 text-sm font-medium', view === key ? 'bg-brand-500 text-white' : 'text-muted-foreground hover:text-foreground')}
               >
                 {label}
               </button>

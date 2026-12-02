@@ -5,12 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Colour follows a 60-30-10 split using the Trillium palette (red, black, white):
- *   60%  white and light neutral surfaces   (--page, --card, --muted)
- *   30%  Trillium ink (near-black)          (sidebar, headings, selection, avatars)
- *   10%  Trillium red                       (one primary action per view, current location, alerts)
- */
+/* Trillium theme: red sidebar and brand accents on white surfaces (from the client UI mocks). */
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -80,29 +75,29 @@
 
 :root {
   /* 60 – surfaces */
-  --page: #f7f7f8;
+  --page: #fbfbfd;
   --background: #ffffff;
   --card: #ffffff;
   --popover: #ffffff;
-  --muted: #f3f2f3;
-  --secondary: #f3f2f3;
-  --accent: #f3f2f3;
-  --border: #e7e5e6;
-  --input: #dcd9db;
+  --muted: #f4f4f6;
+  --secondary: #f4f4f6;
+  --accent: #fbf1f2;
+  --border: #ececef;
+  --input: #e2e2e6;
 
   /* 30 – ink */
-  --foreground: #1d1a1c;
-  --card-foreground: #1d1a1c;
-  --popover-foreground: #1d1a1c;
-  --secondary-foreground: #1d1a1c;
-  --accent-foreground: #1d1a1c;
-  --muted-foreground: #645e61;
+  --foreground: #1f1f23;
+  --card-foreground: #1f1f23;
+  --popover-foreground: #1f1f23;
+  --secondary-foreground: #1f1f23;
+  --accent-foreground: #8f2d35;
+  --muted-foreground: #6b6b73;
 
   /* 10 – red */
   --primary: #c73d3d;
   --primary-foreground: #ffffff;
   --destructive: #b3323a;
-  --ring: #8f2d35;
+  --ring: #c73d3d;
 
   --chart-1: #c73d3d;
   --chart-2: #3a3538;
@@ -111,13 +106,13 @@
   --chart-5: #1d1a1c;
   --radius: 0.625rem;
 
-  --sidebar: #1d1a1c;
-  --sidebar-foreground: #e9e6e8;
-  --sidebar-primary: #2f2a2d;
+  --sidebar: #b3323a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #8f2d35;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(255 255 255 / 0.06);
+  --sidebar-accent: rgb(0 0 0 / 0.16);
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-border: rgb(255 255 255 / 0.14);
   --sidebar-ring: #ffffff;
 }
 
@@ -164,7 +159,7 @@
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-ink-200) transparent;
+    scrollbar-color: var(--color-brand-500) transparent;
   }
   .tabular {
     font-variant-numeric: tabular-nums;

@@ -65,7 +65,7 @@ export function AppShell() {
     <div className="flex h-dvh overflow-hidden bg-page">
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-ink-900 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-md bg-brand-700 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
       >
         Skip to content
       </a>

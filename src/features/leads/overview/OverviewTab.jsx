@@ -150,7 +150,7 @@ export function OverviewTab() {
               onClick={() => setFilter(f.key)}
               className={cn(
                 'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                filter === f.key ? 'border-ink-900 bg-ink-900 text-white' : 'bg-white text-muted-foreground hover:text-foreground',
+                filter === f.key ? 'border-brand-500 bg-brand-500 text-white' : 'bg-white text-muted-foreground hover:text-foreground',
               )}
             >
               {f.label}

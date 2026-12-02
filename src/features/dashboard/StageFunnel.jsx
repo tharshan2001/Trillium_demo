@@ -15,7 +15,7 @@ function Column({ stage, muted, max }) {
         <span className="tabular text-lg leading-none font-semibold">{stage.count}</span>
         <span className="flex h-14 items-end" aria-hidden>
           <span
-            className={cn('w-full rounded-sm transition-colors', muted ? 'bg-ink-200 group-hover:bg-ink-300' : 'bg-ink-800 group-hover:bg-ink-900')}
+            className={cn('w-full rounded-sm transition-colors', muted ? 'bg-brand-100 group-hover:bg-brand-200' : 'bg-brand-500 group-hover:bg-brand-600')}
             style={{ height: `${Math.max(4, (stage.count / max) * 100)}%` }}
           />
         </span>

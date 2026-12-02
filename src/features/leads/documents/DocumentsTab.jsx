@@ -35,7 +35,7 @@ function DocumentChecklist({ checklist, canUpload, onUpload, onOpen }) {
       bodyClassName="pt-2"
     >
       <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist completion">
-        <div className={cn('h-full rounded-full', checklist.complete ? 'bg-emerald-600' : 'bg-ink-800')} style={{ width: `${pct}%` }} />
+        <div className={cn('h-full rounded-full', checklist.complete ? 'bg-emerald-600' : 'bg-brand-500')} style={{ width: `${pct}%` }} />
       </div>
       <ul className="divide-y rounded-lg border">
         {checklist.items.map((item) => (
