@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleDashed, FileSignature, FlaskConical, FolderOpen, Send, Wallet } from 'lucide-react'
+import { CheckCircle2, CircleDashed, FileSignature, FlaskConical, Send, Wallet } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,6 @@ export function ApplicationPage() {
     <>
       <PageHeader
         title={`Application ${app.application_number}`}
-        icon={FolderOpen}
         breadcrumbs={[{ label: 'Lead Management', to: '/leads' }, { label: app.lead.full_name, to: `/leads/${app.lead_id}` }, { label: app.application_number }]}
         description="Read-only summary. Application review and enrollment screens are part of the next release (SRS §3.5)."
       />
@@ -45,7 +44,7 @@ export function ApplicationPage() {
               <StatusPill status={app.status} />
             </DetailRow>
             <DetailRow label="Applicant">
-              <Link to={`/leads/${app.lead_id}`} className="text-brand-600 hover:underline">
+              <Link to={`/leads/${app.lead_id}`} className="font-medium hover:underline">
                 {app.lead.full_name} ({app.lead.lead_number})
               </Link>
             </DetailRow>
@@ -70,7 +69,7 @@ export function ApplicationPage() {
           </ul>
           <div className="mt-5 rounded-lg border border-dashed p-3">
             <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold">
-              <FlaskConical className="size-3.5 text-brand-500" /> Demo: simulate events from other modules
+              <FlaskConical className="size-3.5 text-muted-foreground" aria-hidden /> Demo: simulate events from other modules
             </p>
             <p className="mb-3 text-xs text-muted-foreground">These steps belong to the applicant, Finance and DocuSign. They unlock the later pipeline stages for the demo.</p>
             <div className="flex flex-wrap gap-2">

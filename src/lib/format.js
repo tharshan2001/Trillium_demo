@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz'
-import { differenceInCalendarDays, format, formatDistanceStrict } from 'date-fns'
+import { differenceInCalendarDays, format } from 'date-fns'
 import { TIME_ZONE } from './constants'
 
 const zoned = (value) => new TZDate(new Date(value).getTime(), TIME_ZONE)
@@ -19,19 +19,36 @@ export function formatTime(value) {
   return format(zoned(value), 'h:mm a')
 }
 
-/** "15 min ago", "Today", "Yesterday", or a date – relative to the (demo) clock. */
+/** "Just now", "15 min ago", "3 h ago", "Yesterday", or a date – relative to the (demo) clock. */
 export function formatRelative(value, now = Date.now()) {
   if (!value) return '—'
   const diffMs = now - new Date(value).getTime()
-  if (diffMs >= 0 && diffMs < 60 * 60 * 1000) {
-    return `${formatDistanceStrict(new Date(value), new Date(now), { unit: 'minute' }).replace(' minutes', ' min').replace(' minute', ' min')} ago`
+  const minutes = Math.round(diffMs / 60_000)
+  if (diffMs >= -5 * 60_000) {
+    if (minutes < 1) return 'Just now'
+    if (minutes < 60) return `${minutes} min ago`
+    if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h ago`
+  } else if (-minutes < 24 * 60) {
+    return -minutes < 60 ? `in ${-minutes} min` : `Today, ${formatTime(value)}`
   }
   const days = differenceInCalendarDays(zoned(now), zoned(value))
-  if (days === 0) return diffMs >= 0 ? 'Today' : `Today, ${formatTime(value)}`
   if (days === 1) return 'Yesterday'
-  if (days === -1) return 'Tomorrow'
+  if (days === -1) return `Tomorrow, ${formatTime(value)}`
   return formatDate(value)
 }
+
+/** Short due label for task lists: "Overdue · Nov 30", "Today 3:30 PM", "Tomorrow", "Dec 4". */
+export function formatDue(value, now = Date.now()) {
+  if (!value) return '—'
+  const due = new Date(value).getTime()
+  const days = differenceInCalendarDays(zoned(value), zoned(now))
+  if (due < now) return days === 0 ? `Overdue · ${formatTime(value)}` : `Overdue · ${formatDate(value, 'MMM d')}`
+  if (days === 0) return `Today ${formatTime(value)}`
+  if (days === 1) return `Tomorrow ${formatTime(value)}`
+  return formatDate(value, 'EEE, MMM d')
+}
+
+export const isSameTorontoDay = (a, b) => differenceInCalendarDays(zoned(a), zoned(b)) === 0
 
 /** Value for <input type="datetime-local"> in Toronto time. */
 export function toDateTimeInput(value) {

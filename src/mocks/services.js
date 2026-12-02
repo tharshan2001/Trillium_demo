@@ -254,3 +254,39 @@ export function findDuplicates(data, excludeId = null) {
     })
     .filter(Boolean)
 }
+
+/* ------------------------------------------------- document checklist */
+
+const STAGE_ORDER = Object.fromEntries(
+  ['NEW_LEAD', 'CONTACT_ATTEMPTED', 'CONTACTED', 'INTERESTED', 'APPLICATION_STARTED', 'APPLICATION_SUBMITTED', 'ACCEPTED', 'DEPOSIT_PAID', 'ENROLLED', 'STARTED_PROGRAM'].map(
+    (code, i) => [code, i],
+  ),
+)
+
+/**
+ * Required admission documents for a lead (Slate-style checklist). The base set applies
+ * to everyone; language proof is added for international applicants and the signed
+ * application form once the application is submitted.
+ */
+export function documentChecklist(lead, todayKey = torontoDateKey(nowIso())) {
+  const stageCode = STAGE_BY_ID[lead.current_stage_id].stage_code
+  const order = STAGE_ORDER[stageCode] ?? 0
+  const required = [
+    { type: 'ID Proof', label: 'Government ID (passport or PR card)' },
+    { type: 'Education', label: 'Academic transcript' },
+  ]
+  if (lead.residential_status === 'International') required.push({ type: 'Language Proof', label: 'English language test result' })
+  if (order >= STAGE_ORDER.APPLICATION_SUBMITTED) required.push({ type: 'Application', label: 'Signed application form' })
+  const docs = getDb().lead_documents.filter((d) => d.lead_id === lead.lead_id && d.is_current_version && !d.is_archived)
+  const items = required.map((req) => {
+    const doc = docs.filter((d) => d.document_type === req.type).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at))[0]
+    let status = 'Missing'
+    if (doc) {
+      if (doc.expiry_date && doc.expiry_date < todayKey) status = 'Expired'
+      else status = doc.verification_status === 'Valid' ? 'Verified' : doc.verification_status
+    }
+    return { ...req, status, document_id: doc?.document_id ?? null, document_title: doc?.document_title ?? null }
+  })
+  const verified = items.filter((i) => i.status === 'Verified').length
+  return { items, verified, total: items.length, complete: verified === items.length }
+}

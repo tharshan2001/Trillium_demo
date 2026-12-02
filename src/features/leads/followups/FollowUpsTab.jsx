@@ -1,151 +1,148 @@
 import { useState } from 'react'
-import { CalendarClock, Check, FileText, History, Mail, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, StickyNote, Users } from 'lucide-react'
+import { CalendarClock, FileText, Mail, MessageSquare, MoreHorizontal, Phone, Plus, Users } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pill, PriorityBadge, StatusPill } from '@/components/common/badges'
-import { CharCounterTextarea, NativeSelect } from '@/components/common/form'
 import { EmptyState, LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { formatDate, formatDateTime } from '@/lib/format'
-import { useLookups } from '@/lib/query'
+import { formatDate, formatDue } from '@/lib/format'
+import { useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { useAddNote, useLeadActivity, useLeadCommunications, useLeadNotes, useLeadTasks } from '../api'
-import { ActivityTimeline } from '../components/ActivityTimeline'
+import { useLeadTasks } from '../api'
 import { FollowUpPanel } from './FollowUpPanel'
 import { TaskActionDialog } from './TaskActionDialog'
 
 const TYPE_ICONS = { Call: Phone, Email: Mail, Meeting: Users, WhatsApp: MessageSquare, 'Document Follow-Up': FileText, Other: CalendarClock }
 
-const SUBTABS = [
-  { key: 'followups', label: 'Follow-Ups', icon: CalendarClock },
-  { key: 'activities', label: 'Activities', icon: History },
-  { key: 'notes', label: 'Notes', icon: StickyNote },
+const FILTERS = [
+  ['open', 'Open'],
+  ['overdue', 'Overdue'],
+  ['completed', 'Completed'],
+  ['', 'All'],
 ]
 
-function TaskStatus({ task }) {
-  if (task.is_overdue) return <StatusPill status={task.escalated_at ? 'Escalated' : 'Overdue'} />
-  return <StatusPill status={task.status} />
-}
-
-function FollowUpTable({ lead }) {
+export function FollowUpsTab() {
+  const { lead } = useOutletContext()
   const { can } = useAuth()
-  const { data: lookups } = useLookups()
-  const [status, setStatus] = useState('')
-  const [category, setCategory] = useState('')
+  const { now } = useClock()
+  const [status, setStatus] = useState('open')
   const [panel, setPanel] = useState({ open: false, task: null, prompt: false })
   const [action, setAction] = useState({ task: null, mode: null })
-  const { data, isLoading } = useLeadTasks(lead.lead_id, { status, category })
+  const { data, isLoading } = useLeadTasks(lead.lead_id, { status })
   const manage = can('tasks.manage')
+  const tasks = data?.data ?? []
 
   return (
     <SectionCard
-      title="Follow-Up Tasks"
+      title="Follow-ups"
+      description="Every active lead should have a next step. Reminders follow Toronto business hours."
       actions={
         manage && (
-          <Button size="sm" onClick={() => setPanel({ open: true, task: null, prompt: false })}>
-            <Plus /> Add Follow-Up
+          <Button size="sm" variant="ink" onClick={() => setPanel({ open: true, task: null, prompt: false })}>
+            <Plus /> New follow-up
           </Button>
         )
       }
+      bodyClassName="pt-2"
     >
-      <div className="mb-3 flex flex-wrap gap-2">
-        <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-40">
-          <option value="">All Statuses</option>
-          <option value="open">Open</option>
-          <option value="overdue">Overdue</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </NativeSelect>
-        <NativeSelect aria-label="Type" value={category} onChange={(e) => setCategory(e.target.value)} className="w-44">
-          <option value="">All Types</option>
-          {lookups?.task_categories.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </NativeSelect>
+      <div role="radiogroup" aria-label="Filter follow-ups" className="mb-3 flex flex-wrap gap-1.5">
+        {FILTERS.map(([key, label]) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={status === key}
+            onClick={() => setStatus(key)}
+            className={cn(
+              'rounded-full border px-3 py-1 text-xs font-medium',
+              status === key ? 'border-ink-900 bg-ink-900 text-white' : 'bg-white text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
+
       {isLoading ? (
         <LoadingBlock />
-      ) : !data?.data.length ? (
-        <EmptyState title="No follow-ups" description="Add a follow-up to schedule the next action with this lead." />
+      ) : !tasks.length ? (
+        <EmptyState
+          icon={CalendarClock}
+          title={status === 'open' ? 'No open follow-ups' : 'No follow-ups here'}
+          description={status === 'open' ? 'Schedule the next step so this lead keeps moving.' : 'Try another filter.'}
+          action={
+            manage &&
+            status === 'open' && (
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => setPanel({ open: true, task: null, prompt: true })}>
+                Schedule next step
+              </Button>
+            )
+          }
+        />
       ) : (
-        <Table>
-          <TableHeader className="bg-muted/50 text-[11px] tracking-wide uppercase">
-            <TableRow>
-              <TableHead>Task / Subject</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Due Date</TableHead>
-              <TableHead>Assigned To</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.data.map((task) => {
-              const Icon = TYPE_ICONS[task.category] ?? CalendarClock
-              return (
-                <TableRow key={task.task_id} className={cn('text-[13px]', task.is_overdue && 'bg-red-50/50')}>
-                  <TableCell className="min-w-48">
-                    <p className="font-medium">{task.subject}</p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      {task.priority !== 'Normal' && <PriorityBadge priority={task.priority} />}
-                      {task.creation_method === 'Automatic' && <Pill tone="gray">Auto reminder</Pill>}
-                      {task.is_rescheduled && <span>Originally {formatDate(task.original_due_at)}</span>}
-                      {task.completion_outcome && <span>Outcome: {task.completion_outcome}</span>}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon className="size-3.5 text-muted-foreground" /> {task.category}
-                    </span>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatDateTime(task.due_at)}</TableCell>
-                  <TableCell>{task.assignee?.short_name}</TableCell>
-                  <TableCell>
-                    <TaskStatus task={task} />
-                  </TableCell>
-                  <TableCell>
-                    {manage && task.is_open && (
-                      <div className="flex justify-end gap-1">
-                        <Button variant="outline" size="icon-sm" aria-label="Edit follow-up" onClick={() => setPanel({ open: true, task, prompt: false })}>
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          aria-label="Mark complete"
-                          className="border-brand-200 text-brand-600"
-                          onClick={() => setAction({ task, mode: 'complete' })}
-                        >
-                          <Check />
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon-sm" aria-label="More">
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => setAction({ task, mode: 'reschedule' })}>Reschedule</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setAction({ task, mode: 'escalate' })}>Escalate to manager</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onSelect={() => setAction({ task, mode: 'cancel' })}>
-                              Cancel follow-up
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+        <ul className="divide-y rounded-lg border">
+          {tasks.map((task) => {
+            const Icon = TYPE_ICONS[task.category] ?? CalendarClock
+            const done = task.status === 'Completed'
+            return (
+              <li key={task.task_id} className="flex items-center gap-3 px-3 py-3">
+                {manage && task.is_open ? (
+                  <Checkbox aria-label={`Complete: ${task.subject}`} checked={false} onCheckedChange={() => setAction({ task, mode: 'complete' })} className="size-[18px]" />
+                ) : (
+                  <span className="size-[18px] shrink-0" aria-hidden />
+                )}
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={task.category} />
+                <div className="min-w-0 flex-1">
+                  <p className={cn('truncate text-sm font-medium', (done || task.status === 'Cancelled') && 'text-muted-foreground line-through')}>{task.subject}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{task.assignee?.name}</span>
+                    {task.is_rescheduled && <span>· Originally {formatDate(task.original_due_at, 'MMM d')}</span>}
+                    {task.completion_outcome && <span>· {task.completion_outcome}</span>}
+                    {task.creation_method === 'Automatic' && <span>· Automatic reminder</span>}
+                  </p>
+                </div>
+                <PriorityBadge priority={task.priority} />
+                {task.is_open ? (
+                  <span className={cn('tabular shrink-0 text-xs whitespace-nowrap', task.is_overdue ? 'font-medium text-brand-600' : 'text-muted-foreground')}>
+                    {task.escalated_at ? 'Escalated · ' : ''}
+                    {formatDue(task.due_at, now)}
+                  </span>
+                ) : (
+                  <StatusPill status={task.status} />
+                )}
+                {manage && task.is_open ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${task.subject}`}>
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setPanel({ open: true, task, prompt: false })}>Edit</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setAction({ task, mode: 'reschedule' })}>Reschedule</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setAction({ task, mode: 'escalate' })}>Escalate to manager</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => setAction({ task, mode: 'cancel' })}>
+                        Cancel follow-up
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <span className="size-7 shrink-0" aria-hidden />
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
-      <p className="mt-2 text-[11px] text-muted-foreground">Showing {data?.data.length ?? 0} tasks</p>
+      {tasks.some((t) => t.creation_method === 'Automatic') && (
+        <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <Pill tone="gray">Automatic reminder</Pill> tasks are created when a lead does not respond to contact attempts.
+        </p>
+      )}
 
       <FollowUpPanel lead={lead} task={panel.task} prompt={panel.prompt} open={panel.open} onOpenChange={(o) => !o && setPanel({ open: false, task: null, prompt: false })} />
       <TaskActionDialog
@@ -154,168 +151,10 @@ function FollowUpTable({ lead }) {
         open={!!action.mode}
         onOpenChange={(o) => !o && setAction({ task: null, mode: null })}
         onPromptNextAction={() => {
-          toast.info('No upcoming follow-up – schedule the next action.')
+          toast.info('No upcoming follow-up – schedule the next step.')
           setPanel({ open: true, task: null, prompt: true })
         }}
       />
     </SectionCard>
-  )
-}
-
-function CommunicationsList({ lead, onLog }) {
-  const { can } = useAuth()
-  const { data, isLoading } = useLeadCommunications(lead.lead_id)
-  return (
-    <SectionCard
-      title="Communication History"
-      actions={
-        can('communications.log') && (
-          <Button size="sm" onClick={() => onLog('Phone')}>
-            <Plus /> Log interaction
-          </Button>
-        )
-      }
-    >
-      {isLoading ? (
-        <LoadingBlock />
-      ) : !data?.data.length ? (
-        <EmptyState title="No calls, emails or meetings logged yet" />
-      ) : (
-        <ul className="divide-y">
-          {data.data.map((c) => {
-            const Icon = c.communication_type === 'Phone' ? Phone : c.communication_type === 'Email' ? Mail : c.communication_type === 'Meeting' ? Users : MessageSquare
-            return (
-              <li key={c.communication_id} className="flex gap-3 py-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-500">
-                  <Icon className="size-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{c.subject ?? c.communication_type}</span>
-                    <Pill tone={c.direction === 'Inbound' ? 'blue' : 'neutral'}>{c.direction}</Pill>
-                    <Pill tone={['Connected', 'Replied', 'Held'].includes(c.communication_outcome) ? 'green' : 'gray'}>{c.communication_outcome}</Pill>
-                  </div>
-                  {c.message_content && <p className="mt-0.5 text-xs text-muted-foreground">{c.message_content}</p>}
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {formatDateTime(c.occurred_at)} · {c.performer?.name ?? c.sender_reference}
-                  </p>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </SectionCard>
-  )
-}
-
-function NotesPanel({ lead }) {
-  const { can } = useAuth()
-  const [text, setText] = useState('')
-  const [error, setError] = useState(null)
-  const { data, isLoading } = useLeadNotes(lead.lead_id)
-  const add = useAddNote({
-    success: 'Note added',
-    onSuccess: () => setText(''),
-    onError: (e) => setError(e.errors?.note_content ?? e.message),
-  })
-  return (
-    <SectionCard title="Notes">
-      {can('communications.log') && (
-        <form
-          className="mb-4 grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setError(null)
-            if (!text.trim()) return setError('Write a note first.')
-            add.mutate({ leadId: lead.lead_id, note_content: text })
-          }}
-        >
-          <CharCounterTextarea aria-label="New note" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a note about this lead…" />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <Button type="submit" size="sm" className="justify-self-end" disabled={add.isPending}>
-            Add note
-          </Button>
-        </form>
-      )}
-      {isLoading ? (
-        <LoadingBlock />
-      ) : (
-        <ul className="grid gap-3">
-          {data?.data.map((n) => (
-            <li key={n.note_id} className="rounded-lg border bg-muted/30 p-3">
-              <p className="text-sm whitespace-pre-line">{n.note_content}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {n.author?.name ?? 'System'} · {formatDateTime(n.created_at)}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SectionCard>
-  )
-}
-
-export function FollowUpsTab() {
-  const { lead, openLog, openDialog } = useOutletContext()
-  const { can } = useAuth()
-  const [tab, setTab] = useState('followups')
-  const { data: activity } = useLeadActivity(lead.lead_id, { per_page: 4 })
-
-  return (
-    <div className="grid gap-4">
-      <div className="flex gap-1 rounded-lg border bg-card p-1 shadow-xs sm:w-fit">
-        {SUBTABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground',
-              tab === key && 'bg-brand-500 text-white',
-            )}
-          >
-            <Icon className="size-4" /> {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'followups' && <FollowUpTable lead={lead} />}
-      {tab === 'activities' && <CommunicationsList lead={lead} onLog={openLog} />}
-      {tab === 'notes' && <NotesPanel lead={lead} />}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Recent Activities" icon={History}>
-          {activity?.data.length ? <ActivityTimeline items={activity.data} compact /> : <EmptyState title="No activity yet" />}
-        </SectionCard>
-        <SectionCard title="Next Follow-Up" icon={CalendarClock}>
-          {lead.next_follow_up ? (
-            <div className="flex gap-3">
-              <span className="flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-500">
-                <CalendarClock className="size-5" />
-              </span>
-              <div className="text-sm">
-                <p className="font-medium">{lead.next_follow_up.subject}</p>
-                {lead.overdue_task_count > 0 ? <StatusPill status="Overdue" className="mt-1" /> : <StatusPill status="Pending" className="mt-1" />}
-                <p className="mt-1.5 text-xs text-muted-foreground">Due: {formatDateTime(lead.next_follow_up.due_at)}</p>
-                <p className="text-xs text-muted-foreground">Assigned to: {lead.assignee?.name}</p>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              title="No follow-up scheduled"
-              description="Every active lead should have a next action."
-              action={
-                can('tasks.manage') && (
-                  <Button size="sm" className="mt-2" onClick={() => openDialog('followup-prompt')}>
-                    Schedule next action
-                  </Button>
-                )
-              }
-            />
-          )}
-        </SectionCard>
-      </div>
-    </div>
   )
 }

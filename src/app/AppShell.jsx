@@ -12,9 +12,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { UserAvatar } from '@/components/common/layout'
-import { Pill } from '@/components/common/badges'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ROLE_LABELS } from '@/lib/constants'
+import { CommandPalette, SearchTrigger } from './CommandPalette'
 import { DemoTools } from './DemoTools'
 import { NotificationBell } from './NotificationBell'
 import { Sidebar } from './Sidebar'
@@ -25,10 +25,13 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-10 gap-2 px-1.5">
+        <Button variant="ghost" className="h-10 gap-2 px-1.5" aria-label={`Account menu for ${user.name}`}>
           <UserAvatar user={user} />
-          <span className="hidden text-sm font-semibold md:inline">{user.name}</span>
-          <ChevronDown className="hidden size-4 md:inline" />
+          <span className="hidden text-left leading-tight md:block">
+            <span className="block text-sm font-medium">{user.name}</span>
+            <span className="block text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</span>
+          </span>
+          <ChevronDown className="hidden size-4 text-muted-foreground md:inline" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -54,40 +57,47 @@ export function AppShell() {
   const { user } = useAuth()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />
 
   return (
     <div className="flex h-dvh overflow-hidden bg-page">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-ink-900 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
       <div className="hidden lg:block">
         <Sidebar />
       </div>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-60 border-0 p-0 sm:max-w-60" showCloseButton={false}>
+        <SheetContent side="left" className="w-64 border-0 p-0 sm:max-w-64" showCloseButton={false}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <Sidebar onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-white px-4 lg:px-6">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-white px-4 lg:px-6">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu className="size-5" />
           </Button>
-          <div className="flex-1" />
-          <Pill tone="brand" className="hidden h-7 px-3 text-[11px] normal-case sm:inline-flex">
-            {ROLE_LABELS[user.role]}
-          </Pill>
+          <div className="flex-1">
+            <SearchTrigger onClick={() => setPaletteOpen(true)} />
+          </div>
           <DemoTools />
           <NotificationBell />
           <UserMenu />
         </header>
-        <main className="scrollbar-thin flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1500px] p-4 lg:p-6">
+        <main id="main" tabIndex={-1} className="scrollbar-thin flex-1 overflow-y-auto outline-none">
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8">
             <Outlet />
           </div>
         </main>
       </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { CharCounterTextarea, Field, NativeSelect } from '@/components/common/fo
 import { fromDateTimeInput, toDateTimeInput } from '@/lib/format'
 import { useClock, useLookups } from '@/lib/query'
 import { useLogCommunication } from '../api'
+import { DateTimePicker } from '@/components/common/DatePicker'
 
 function LogForm({ lead, initialType, onDone, onPromptNextAction }) {
   const { data: lookups } = useLookups()
@@ -72,7 +73,7 @@ function LogForm({ lead, initialType, onDone, onPromptNextAction }) {
           </NativeSelect>
         </Field>
         <Field label="When" htmlFor="occurred_at" error={errors.occurred_at}>
-          <Input id="occurred_at" type="datetime-local" value={form.occurred_at} onChange={set('occurred_at')} />
+          <DateTimePicker id="occurred_at" value={form.occurred_at} onChange={(v) => setForm((f) => ({ ...f, occurred_at: v }))} invalid={!!errors.occurred_at} />
         </Field>
       </div>
       <Field label="Subject" htmlFor="subject">

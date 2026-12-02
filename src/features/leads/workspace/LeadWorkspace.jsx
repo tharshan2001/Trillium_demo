@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRightLeft, CalendarPlus, FileText, History, LayoutGrid, ListTodo, Mail, MoreHorizontal, Pencil, Phone, Search, User, UserPlus } from 'lucide-react'
+import { ArrowRightLeft, CalendarPlus, Check, FileCheck2, Mail, MoreHorizontal, Pencil, Phone, Search, UserPlus } from 'lucide-react'
 import { NavLink, Outlet, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,23 +11,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { StageBadge } from '@/components/common/badges'
-import { ErrorBlock, LoadingBlock, PageHeader } from '@/components/common/layout'
+import { Breadcrumbs, ErrorBlock, LoadingBlock, UserAvatar } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { formatDate, formatDue } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
+import { useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { useLead, useLeads } from '../api'
 import { ReassignDialog } from '../assignment/ReassignDialog'
 import { FollowUpPanel } from '../followups/FollowUpPanel'
 import { LogCommunicationDialog } from '../followups/LogCommunicationDialog'
+import { TaskActionDialog } from '../followups/TaskActionDialog'
 import { MoveStageDialog } from '../pipeline/MoveStageDialog'
-
-const TABS = [
-  { to: '', label: 'Overview', icon: LayoutGrid, end: true },
-  { to: 'follow-ups', label: 'Follow-Ups & Activities', icon: ListTodo },
-  { to: 'documents', label: 'Documents', icon: FileText },
-  { to: 'history', label: 'History', icon: History },
-  { to: 'convert', label: 'Convert to Application', icon: ArrowRightLeft },
-]
+import { StageStepper } from './StageStepper'
 
 function MasterList({ activeId }) {
   const navigate = useNavigate()
@@ -35,36 +31,70 @@ function MasterList({ activeId }) {
   const debounced = useDebounced(search)
   const { data } = useLeads({ search: debounced, per_page: 40, sort: 'created_at', dir: 'desc' })
   return (
-    <aside className="hidden w-64 shrink-0 flex-col rounded-xl border bg-card shadow-xs xl:flex">
+    <aside className="hidden w-64 shrink-0 flex-col self-start rounded-xl border bg-card 2xl:flex" aria-label="Leads">
       <div className="border-b p-3">
-        <p className="mb-2 text-sm font-semibold">Leads</p>
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search lead by name, email or phone…" className="h-8 pl-8 text-xs" aria-label="Search leads" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a lead" className="h-8 pl-8 text-sm" aria-label="Find a lead" />
         </div>
       </div>
-      <ul className="scrollbar-thin max-h-[calc(100dvh-220px)] flex-1 overflow-y-auto">
-        {data?.data.map((lead) => (
-          <li key={lead.lead_id}>
-            <button
-              type="button"
-              onClick={() => navigate(`/leads/${lead.lead_id}`)}
-              className={cn(
-                'flex w-full items-start justify-between gap-2 border-b border-l-2 border-l-transparent px-3 py-2.5 text-left hover:bg-muted/50',
-                lead.lead_id === Number(activeId) && 'border-l-brand-500 bg-brand-50',
-              )}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium">{lead.full_name}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{lead.program?.name}</span>
-              </span>
-              <StageBadge stage={lead.stage} className="max-w-28 truncate text-[9px]" />
-            </button>
-          </li>
-        ))}
+      <ul className="scrollbar-thin max-h-[calc(100dvh-200px)] overflow-y-auto p-1.5">
+        {data?.data.map((lead) => {
+          const active = lead.lead_id === Number(activeId)
+          return (
+            <li key={lead.lead_id}>
+              <button
+                type="button"
+                onClick={() => navigate(`/leads/${lead.lead_id}`)}
+                aria-current={active ? 'page' : undefined}
+                className={cn('flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-left hover:bg-muted/70', active && 'bg-ink-50 ring-1 ring-ink-200')}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium">{lead.full_name}</span>
+                  {lead.overdue_task_count > 0 && <span className="size-1.5 shrink-0 rounded-full bg-brand-500" aria-label="Has overdue follow-ups" />}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {lead.stage.stage_name} · {lead.program?.name}
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
-      {data && <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">Showing {data.data.length} of {data.meta.total} leads</p>}
+      {data && <p className="border-t px-3 py-2 text-xs text-muted-foreground">{data.meta.total} leads</p>}
     </aside>
+  )
+}
+
+function NextStepBar({ lead, onSchedule, onComplete, canManage }) {
+  const { now } = useClock()
+  const next = lead.next_follow_up
+  if (!lead.is_active && !next) return null
+  const overdue = next && Date.parse(next.due_at) < now
+  return (
+    <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-2.5', overdue ? 'border-brand-200 bg-brand-50' : 'bg-white')}>
+      <span className="text-xs font-medium text-muted-foreground">Next step</span>
+      {next ? (
+        <>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{next.subject}</span>
+          <span className={cn('tabular text-sm', overdue ? 'font-medium text-brand-700' : 'text-muted-foreground')}>{formatDue(next.due_at, now)}</span>
+          {canManage && (
+            <Button size="sm" variant="outline" className="bg-white" onClick={() => onComplete(next)}>
+              <Check /> Done
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground">No next step is scheduled for this lead.</span>
+          {canManage && (
+            <Button size="sm" variant="outline" onClick={onSchedule}>
+              <CalendarPlus /> Schedule
+            </Button>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 
@@ -74,71 +104,94 @@ export function LeadWorkspace() {
   const { can } = useAuth()
   const { data: lead, isLoading, error, refetch } = useLead(leadId)
   const [dialog, setDialog] = useState(null)
+  const [stageTarget, setStageTarget] = useState(null)
   const [commType, setCommType] = useState('Phone')
+  const [completing, setCompleting] = useState(null)
 
   const openLog = (type) => {
     setCommType(type)
     setDialog('log')
   }
+  const openStage = (code = null) => {
+    setStageTarget(code)
+    setDialog('stage')
+  }
+  const canStage = can('leads.change_stage') || can('leads.confirm_start')
+
+  const tabs = lead
+    ? [
+        { to: '', label: 'Overview', end: true },
+        { to: 'follow-ups', label: 'Follow-ups', count: lead.open_task_count },
+        { to: 'documents', label: 'Documents', count: `${lead.documents.verified}/${lead.documents.total}` },
+        { to: 'history', label: 'History' },
+        { to: 'convert', label: lead.application ? 'Application' : 'Convert to application' },
+      ]
+    : []
 
   return (
-    <>
-      <PageHeader
-        title="Lead Details"
-        breadcrumbs={[{ label: 'Lead Management', to: '/leads' }, { label: lead?.full_name ?? 'Lead' }]}
-        className="mb-4"
-      />
-      <div className="flex gap-4">
-        <MasterList activeId={leadId} />
-        <div className="min-w-0 flex-1">
-          {isLoading ? (
-            <LoadingBlock />
-          ) : error ? (
-            <div className="rounded-xl border bg-card">
-              <ErrorBlock error={error} onRetry={refetch} />
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-brand-100 bg-brand-50/70 px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand-500 ring-1 ring-brand-100">
-                    <User className="size-5" />
-                  </span>
-                  <div>
-                    <p className="font-semibold">{lead.full_name}</p>
-                    <p className="text-xs text-muted-foreground">Lead ID: {lead.lead_number}</p>
+    <div className="flex gap-6">
+      <MasterList activeId={leadId} />
+      <div className="min-w-0 flex-1">
+        <Breadcrumbs items={[{ label: 'Lead Management', to: '/leads' }, { label: lead?.full_name ?? 'Lead' }]} className="mb-3" />
+        {isLoading ? (
+          <LoadingBlock rows={5} />
+        ) : error ? (
+          <div className="rounded-xl border bg-card">
+            <ErrorBlock error={error} onRetry={refetch} />
+          </div>
+        ) : (
+          <>
+            <header className="grid gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{lead.full_name}</h1>
+                    <StageBadge stage={lead.stage} />
                   </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                    <span className="tabular">{lead.lead_number}</span>
+                    <span aria-hidden>·</span>
+                    <span>{lead.program?.name}</span>
+                    <span aria-hidden>·</span>
+                    <span>{lead.source?.source_name}</span>
+                    <span aria-hidden>·</span>
+                    <span>Added {formatDate(lead.created_at)}</span>
+                  </p>
                 </div>
-                <HeaderStat label="Program Interest">{lead.program?.name}</HeaderStat>
-                <HeaderStat label="Status">
-                  <StageBadge stage={lead.stage} />
-                </HeaderStat>
-                <HeaderStat label="Assigned Staff">{lead.is_unassigned ? 'Awaiting assignment' : lead.assignee?.short_name}</HeaderStat>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="mr-1 hidden items-center gap-2 text-sm md:flex" title="Assigned staff">
+                    <UserAvatar user={lead.assignee} size="sm" />
+                    <span className="text-muted-foreground">{lead.is_unassigned ? 'Awaiting assignment' : lead.assignee?.name}</span>
+                  </span>
                   {can('communications.log') && (
                     <>
-                      <Button variant="outline" size="sm" className="bg-white" onClick={() => openLog('Phone')}>
-                        <Phone /> Call
+                      <Button variant="outline" size="sm" onClick={() => openLog('Phone')}>
+                        <Phone /> Log call
                       </Button>
-                      <Button variant="outline" size="sm" className="bg-white" onClick={() => openLog('Email')}>
-                        <Mail /> Email
+                      <Button variant="outline" size="sm" onClick={() => openLog('Email')}>
+                        <Mail /> Log email
                       </Button>
                     </>
                   )}
+                  {can('tasks.manage') && (
+                    <Button size="sm" onClick={() => setDialog('followup')}>
+                      <CalendarPlus /> Add follow-up
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon-sm" className="bg-white" aria-label="More lead actions">
+                      <Button variant="outline" size="icon-sm" aria-label="More lead actions">
                         <MoreHorizontal />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuContent align="end" className="w-52">
                       {can('leads.edit') && (
                         <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/edit`)}>
-                          <Pencil /> Edit lead
+                          <Pencil /> Edit details
                         </DropdownMenuItem>
                       )}
-                      {(can('leads.change_stage') || can('leads.confirm_start')) && (
-                        <DropdownMenuItem onSelect={() => setDialog('stage')}>
+                      {canStage && (
+                        <DropdownMenuItem onSelect={() => openStage()}>
                           <ArrowRightLeft /> Change stage
                         </DropdownMenuItem>
                       )}
@@ -147,68 +200,66 @@ export function LeadWorkspace() {
                           <UserPlus /> {lead.is_unassigned ? 'Assign' : 'Reassign'}
                         </DropdownMenuItem>
                       )}
-                      {can('tasks.manage') && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onSelect={() => setDialog('followup')}>
-                            <CalendarPlus /> Add follow-up
-                          </DropdownMenuItem>
-                        </>
-                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/documents`)}>
+                        <FileCheck2 /> Documents ({lead.documents.verified}/{lead.documents.total} verified)
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
               </div>
 
-              <nav className="scrollbar-thin mt-3 flex gap-1 overflow-x-auto border-b" aria-label="Lead sections">
-                {TABS.map(({ to, label, icon: Icon, end }) => (
-                  <NavLink
-                    key={label}
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      cn(
-                        '-mb-px flex shrink-0 items-center gap-1.5 rounded-t-lg border-b-2 border-transparent px-3 py-2 text-[13px] font-medium text-muted-foreground hover:text-foreground',
-                        isActive && 'border-brand-500 bg-brand-500 text-white hover:text-white',
-                      )
-                    }
-                  >
-                    <Icon className="size-4" /> {label}
-                  </NavLink>
-                ))}
-              </nav>
-              <div className="pt-4">
-                <Outlet context={{ lead, openDialog: setDialog, openLog }} />
-              </div>
+              <StageStepper lead={lead} canChange={canStage} onSelect={openStage} />
+              <NextStepBar lead={lead} canManage={can('tasks.manage')} onSchedule={() => setDialog('followup-prompt')} onComplete={setCompleting} />
+            </header>
 
-              <MoveStageDialog lead={lead} open={dialog === 'stage'} onOpenChange={(o) => !o && setDialog(null)} />
-              <ReassignDialog lead={lead} open={dialog === 'reassign'} onOpenChange={(o) => !o && setDialog(null)} />
-              <LogCommunicationDialog
-                lead={lead}
-                initialType={commType}
-                open={dialog === 'log'}
-                onOpenChange={(o) => !o && setDialog(null)}
-                onPromptNextAction={() => setDialog('followup-prompt')}
-              />
-              <FollowUpPanel
-                lead={lead}
-                open={dialog === 'followup' || dialog === 'followup-prompt'}
-                prompt={dialog === 'followup-prompt'}
-                onOpenChange={(o) => !o && setDialog(null)}
-              />
-            </>
-          )}
-        </div>
+            <nav className="scrollbar-thin mt-5 flex gap-1 overflow-x-auto border-b" aria-label="Lead sections">
+              {tabs.map(({ to, label, end, count }) => (
+                <NavLink
+                  key={label}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    cn(
+                      '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                      isActive ? 'border-brand-500 text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )
+                  }
+                >
+                  {label}
+                  {count !== undefined && <span className="tabular rounded-md bg-ink-50 px-1.5 text-xs text-ink-600">{count}</span>}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="pt-5">
+              <Outlet context={{ lead, openDialog: setDialog, openLog, openStage }} />
+            </div>
+
+            <MoveStageDialog lead={lead} initialStage={stageTarget} open={dialog === 'stage'} onOpenChange={(o) => !o && setDialog(null)} />
+            <ReassignDialog lead={lead} open={dialog === 'reassign'} onOpenChange={(o) => !o && setDialog(null)} />
+            <LogCommunicationDialog
+              lead={lead}
+              initialType={commType}
+              open={dialog === 'log'}
+              onOpenChange={(o) => !o && setDialog(null)}
+              onPromptNextAction={() => setDialog('followup-prompt')}
+            />
+            <FollowUpPanel
+              lead={lead}
+              open={dialog === 'followup' || dialog === 'followup-prompt'}
+              prompt={dialog === 'followup-prompt'}
+              onOpenChange={(o) => !o && setDialog(null)}
+            />
+            <TaskActionDialog
+              task={completing}
+              mode="complete"
+              open={!!completing}
+              onOpenChange={(o) => !o && setCompleting(null)}
+              onPromptNextAction={() => setDialog('followup-prompt')}
+            />
+          </>
+        )}
       </div>
-    </>
-  )
-}
-
-function HeaderStat({ label, children }) {
-  return (
-    <div className="border-l border-brand-200 pl-4 text-sm">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <div className="font-medium">{children}</div>
     </div>
   )
 }

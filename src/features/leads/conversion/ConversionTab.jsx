@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { CheckCircle2, ExternalLink, FolderOpen, GraduationCap, Hash, Loader2, CalendarDays, User, XCircle, CircleDashed } from 'lucide-react'
+import { CheckCircle2, ExternalLink, GraduationCap, Hash, Loader2, CalendarDays, User, XCircle, CircleDashed } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { StatusPill } from '@/components/common/badges'
 import { Field, NativeSelect } from '@/components/common/form'
-import { EmptyState, LoadingBlock, SectionCard } from '@/components/common/layout'
+import { LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
 import { formatDateTime } from '@/lib/format'
@@ -20,7 +20,7 @@ function ApplicationSummary({ application, leadNumber, fresh }) {
       <span className="flex size-14 items-center justify-center rounded-full bg-emerald-50">
         <CheckCircle2 className="size-8 text-emerald-600" />
       </span>
-      <h3 className="mt-3 text-lg font-bold">{fresh ? 'Application Created Successfully!' : 'Application linked'}</h3>
+      <h3 className="mt-3 text-lg font-semibold">{fresh ? 'Application created' : 'Application linked'}</h3>
       <p className="text-sm text-muted-foreground">{fresh ? 'The lead has been converted to an application.' : 'This lead already has an application.'}</p>
       <dl className="mt-4 w-full divide-y rounded-lg border text-left text-sm">
         {[
@@ -30,7 +30,7 @@ function ApplicationSummary({ application, leadNumber, fresh }) {
           [CalendarDays, 'Intake', null, application.intake?.name],
         ].map(([Icon, label, extra, value]) => (
           <div key={label} className="flex items-center gap-3 px-3 py-2">
-            <Icon className="size-4 text-brand-500" />
+            <Icon className="size-4 text-ink-400" aria-hidden />
             <dt className="flex-1 text-muted-foreground">{label}</dt>
             <dd className="font-medium">
               {extra}
@@ -42,11 +42,11 @@ function ApplicationSummary({ application, leadNumber, fresh }) {
       <div className="mt-4 flex w-full gap-2">
         <Button variant="outline" className="flex-1" asChild>
           <Link to={`/applications/${application.application_id}`}>
-            <ExternalLink /> View Application
+            <ExternalLink /> View application
           </Link>
         </Button>
-        <Button className="flex-1" asChild>
-          <Link to="/soon/applications">Go to Application List</Link>
+        <Button variant="ghost" className="flex-1" asChild>
+          <Link to="/soon/applications">All applications</Link>
         </Button>
       </div>
     </div>
@@ -91,7 +91,7 @@ export function ConversionTab() {
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 xl:grid-cols-[1fr_400px]">
-        <SectionCard title="Conversion to Application" description="Create an application from this lead and move it to the application process." icon={FolderOpen}>
+        <SectionCard title="Convert to application" description="Creates an application from this lead and moves it to Application Started.">
           {checks.isLoading ? (
             <LoadingBlock />
           ) : (
@@ -165,7 +165,7 @@ export function ConversionTab() {
                     <Link to={`/leads/${lead.lead_id}`}>Cancel</Link>
                   </Button>
                   <Button type="submit" disabled={!checks.data?.eligible || convert.isPending}>
-                    {convert.isPending && <Loader2 className="animate-spin" />} Create Application
+                    {convert.isPending && <Loader2 className="animate-spin" />} Create application
                   </Button>
                 </div>
               )}
@@ -177,21 +177,37 @@ export function ConversionTab() {
           {application ? (
             <ApplicationSummary application={application} leadNumber={lead.lead_number} fresh={!!created} />
           ) : (
-            <EmptyState
-              icon={FolderOpen}
-              title="No application yet"
-              description="When every check passes, Create Application links a new application to this lead and moves it to Application Started."
-            />
+            <div className="grid gap-3">
+              <div>
+                <p className="text-sm font-semibold">Application preview</p>
+                <p className="text-xs text-muted-foreground">What Create application will set up.</p>
+              </div>
+              <dl className="divide-y rounded-lg border text-sm">
+                {[
+                  ['Applicant', lead.full_name],
+                  ['Programme', lookups?.programs.find((p) => p.program_id === Number(form.program_id))?.name ?? '—'],
+                  ['Intake', lookups?.intakes.find((i) => i.intake_id === Number(form.intake_id))?.name ?? 'Choose an intake'],
+                  ['Type', form.application_type],
+                  ['Owner', lookups?.staff.find((u) => u.user_id === Number(form.owner_id))?.name ?? '—'],
+                  ['Documents linked', `${lead.documents.items.filter((i) => i.document_id).length} of ${lead.documents.total} required`],
+                  ['Lead moves to', 'Application Started'],
+                ].map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[130px_1fr] gap-3 px-3 py-2">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-medium">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
         </SectionCard>
       </div>
 
-      <SectionCard title="Conversion History">
-        {!conversions.data?.data.length ? (
-          <EmptyState title="No conversion attempts yet" />
-        ) : (
+      {conversions.data?.data.length > 0 && (
+      <SectionCard title="Conversion history">
+        {(
           <Table>
-            <TableHeader className="bg-muted/50 text-[11px] uppercase">
+            <TableHeader className="[&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
               <TableRow>
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
@@ -220,6 +236,7 @@ export function ConversionTab() {
           </Table>
         )}
       </SectionCard>
+      )}
     </div>
   )
 }

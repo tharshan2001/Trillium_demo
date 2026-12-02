@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownUp, Eye, MoreHorizontal, Pencil, Plus, Search, UserPlus, X } from 'lucide-react'
+import { ArrowDownUp, Loader2, MoreHorizontal, Plus, Search, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,40 +14,84 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Pill, SourceBadge, StageBadge } from '@/components/common/badges'
-import { NativeSelect } from '@/components/common/form'
-import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Pager } from '@/components/common/layout'
+import { SourceLabel, StageBadge } from '@/components/common/badges'
+import { CharCounterTextarea, Field, NativeSelect } from '@/components/common/form'
+import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Pager, TabBar, UserAvatar } from '@/components/common/layout'
 import { Can, useAuth } from '@/features/auth/AuthProvider'
+import { api } from '@/lib/api-client'
 import { formatDate } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
-import { useLookups } from '@/lib/query'
+import { useApiMutation, useLookups } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { useLeads } from '../api'
 import { ReassignDialog } from '../assignment/ReassignDialog'
 import { MoveStageDialog } from '../pipeline/MoveStageDialog'
 
-const FLAG_LABELS = {
-  active: 'Active leads',
-  follow_up_due_today: 'Follow-ups due today',
-  overdue: 'Overdue follow-ups',
-  follow_up_required: 'Follow up required',
-  unassigned: 'Awaiting assignment',
-  needs_next_action: 'No next action',
-  new: 'New leads',
-}
+const SORTABLE = { name: 'Name', last_contact_at: 'Last contact', days_in_stage: 'In stage' }
 
-const SORTABLE = { name: 'Name', last_contact_at: 'Last Contact', days_in_stage: 'Days in Stage', assigned_to: 'Assigned Staff' }
-const SORT_HEAD_WIDTH = { days_in_stage: 'w-16', assigned_to: 'w-20', last_contact_at: 'w-24' }
-
-function SortHead({ column, sort, onSort, className }) {
+function SortHead({ column, sort, dir, onSort, className }) {
+  const active = sort === column
   return (
-    <TableHead className={cn(SORT_HEAD_WIDTH[column], className)}>
-      <button type="button" onClick={() => onSort(column)} className="inline-flex items-center gap-1 uppercase hover:text-foreground">
+    <TableHead className={className} aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => onSort(column)} className="inline-flex items-center gap-1 rounded-sm hover:text-foreground">
         {SORTABLE[column]}
-        <ArrowDownUp className={cn('size-3', sort === column ? 'text-brand-500' : 'opacity-40')} />
+        <ArrowDownUp className={cn('size-3', active ? 'text-foreground' : 'opacity-40')} aria-hidden />
       </button>
     </TableHead>
+  )
+}
+
+function BulkReassignDialog({ leadIds, open, onOpenChange, onDone }) {
+  const { data: lookups } = useLookups()
+  const [assignedTo, setAssignedTo] = useState('')
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState({})
+  const bulk = useApiMutation((body) => api.post('/leads/bulk-assign', body), {
+    success: (data) => `${data.moved} lead${data.moved === 1 ? '' : 's'} reassigned`,
+    onSuccess: () => {
+      onDone()
+      onOpenChange(false)
+    },
+    onError: (e) => (e.status === 422 ? setErrors(e.errors) : toast.error(e.message)),
+  })
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Reassign {leadIds.length} leads</DialogTitle>
+          <DialogDescription>Open follow-ups move with each lead. Deadlines and history are kept.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            bulk.mutate({ lead_ids: leadIds, assigned_to: Number(assignedTo) || null, reason })
+          }}
+        >
+          <Field label="Assign to" htmlFor="bulk_assign" required error={errors.assigned_to}>
+            <NativeSelect id="bulk_assign" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} invalid={!!errors.assigned_to}>
+              <option value="">Select staff member…</option>
+              {lookups?.staff.map((s) => (
+                <option key={s.user_id} value={s.user_id}>
+                  {s.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Reason" htmlFor="bulk_reason" required error={errors.reason}>
+            <CharCounterTextarea id="bulk_reason" maxLength={250} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Workload balancing" />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={bulk.isPending}>
+              {bulk.isPending && <Loader2 className="animate-spin" />} Reassign
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -56,6 +103,10 @@ export function LeadListPage() {
   const [search, setSearch] = useState(params.get('search') ?? '')
   const debouncedSearch = useDebounced(search)
   const [dialog, setDialog] = useState({ type: null, lead: null })
+  const [selected, setSelected] = useState([])
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const isManager = can('leads.view_all')
+  const canBulk = can('leads.assign')
 
   const filters = {
     search: debouncedSearch,
@@ -68,7 +119,7 @@ export function LeadListPage() {
     sort: params.get('sort') ?? 'created_at',
     dir: params.get('dir') ?? 'desc',
     page: Number(params.get('page') ?? 1),
-    per_page: 10,
+    per_page: 25,
   }
   const { data, isLoading, error, refetch, isFetching } = useLeads(filters)
 
@@ -77,60 +128,96 @@ export function LeadListPage() {
     Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
     if (!('page' in patch)) next.delete('page')
     setParams(next, { replace: true })
+    setSelected([])
   }
 
   useEffect(() => {
-    if ((params.get('search') ?? '') !== debouncedSearch) update({ search: debouncedSearch })
+    if ((params.get('search') ?? '') === debouncedSearch) return
+    const next = new URLSearchParams(params)
+    if (debouncedSearch) next.set('search', debouncedSearch)
+    else next.delete('search')
+    next.delete('page')
+    setParams(next, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch])
 
-  const toggleSort = (column) => {
-    if (filters.sort === column) update({ dir: filters.dir === 'asc' ? 'desc' : 'asc', sort: column })
-    else update({ sort: column, dir: 'asc' })
-  }
+  const toggleSort = (column) => update({ sort: column, dir: filters.sort === column && filters.dir === 'asc' ? 'desc' : 'asc' })
+
+  const views = [
+    { key: 'all', label: isManager ? 'All leads' : 'My leads', patch: { flag: '', scope: '' } },
+    ...(isManager ? [{ key: 'mine', label: 'Assigned to me', patch: { flag: '', scope: 'mine' } }] : []),
+    { key: 'follow_up_required', label: 'Needs follow-up', patch: { flag: 'follow_up_required', scope: '' } },
+    { key: 'new', label: 'New', patch: { flag: 'new', scope: '' } },
+    ...(isManager ? [{ key: 'unassigned', label: 'Unassigned', patch: { flag: 'unassigned', scope: '' } }] : []),
+    { key: 'needs_next_action', label: 'No next step', patch: { flag: 'needs_next_action', scope: '' } },
+  ]
+  const activeView =
+    filters.scope === 'mine' ? 'mine' : (views.find((v) => v.key !== 'mine' && v.patch.flag === filters.flag)?.key ?? null)
+  const hasFilters = filters.program_id || filters.lead_source_id || filters.stage_id || filters.assigned_to || filters.search
+  const rows = data?.data ?? []
+  const allSelected = rows.length > 0 && rows.every((r) => selected.includes(r.lead_id))
 
   return (
     <>
       <PageHeader
-        title="Lead Management"
-        description={can('leads.view_all') ? 'All leads across the TVI team.' : 'Leads assigned to you.'}
+        title="Leads"
+        description={isManager ? 'Every prospective student across the TVI team.' : 'Prospective students assigned to you.'}
         actions={
           <Can permission="leads.create">
             <Button onClick={() => navigate('/leads/new')}>
-              <Plus /> Add Lead
+              <Plus /> Add lead
             </Button>
           </Can>
         }
       />
 
-      <div className="mb-4 grid gap-2 rounded-xl border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,180px))_1fr] xl:grid-cols-[repeat(4,minmax(0,180px))_1fr]">
-        <NativeSelect aria-label="Program" value={filters.program_id} onChange={(e) => update({ program_id: e.target.value })}>
-          <option value="">All Programs</option>
+      <TabBar
+        label="Saved views"
+        items={views.map((v) => ({ key: v.key, label: v.label }))}
+        value={activeView}
+        onChange={(key) => update(views.find((v) => v.key === key).patch)}
+        className="mb-4"
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-64 flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            data-page-search
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, phone or Lead ID"
+            className="bg-white pl-8"
+            aria-label="Search leads"
+          />
+        </div>
+        <NativeSelect aria-label="Programme" className="w-44 bg-white" value={filters.program_id} onChange={(e) => update({ program_id: e.target.value })}>
+          <option value="">All programmes</option>
           {lookups?.programs.map((p) => (
             <option key={p.program_id} value={p.program_id}>
               {p.name}
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Lead source" value={filters.lead_source_id} onChange={(e) => update({ lead_source_id: e.target.value })}>
-          <option value="">All Sources</option>
-          {lookups?.lead_sources.map((s) => (
-            <option key={s.source_id} value={s.source_id}>
-              {s.source_name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Stage" value={filters.stage_id} onChange={(e) => update({ stage_id: e.target.value })}>
-          <option value="">All Statuses</option>
+        <NativeSelect aria-label="Stage" className="w-44 bg-white" value={filters.stage_id} onChange={(e) => update({ stage_id: e.target.value })}>
+          <option value="">All stages</option>
           {lookups?.stages.map((s) => (
             <option key={s.stage_id} value={s.stage_id}>
               {s.stage_name}
             </option>
           ))}
         </NativeSelect>
-        {can('leads.view_all') && (
-          <NativeSelect aria-label="Assigned staff" value={filters.assigned_to} onChange={(e) => update({ assigned_to: e.target.value })}>
-            <option value="">All Staff</option>
+        <NativeSelect aria-label="Lead source" className="w-40 bg-white" value={filters.lead_source_id} onChange={(e) => update({ lead_source_id: e.target.value })}>
+          <option value="">All sources</option>
+          {lookups?.lead_sources.map((s) => (
+            <option key={s.source_id} value={s.source_id}>
+              {s.source_name}
+            </option>
+          ))}
+        </NativeSelect>
+        {isManager && (
+          <NativeSelect aria-label="Owner" className="w-40 bg-white" value={filters.assigned_to} onChange={(e) => update({ assigned_to: e.target.value })}>
+            <option value="">All owners</option>
             {lookups?.staff.map((s) => (
               <option key={s.user_id} value={s.user_id}>
                 {s.name}
@@ -138,148 +225,155 @@ export function LeadListPage() {
             ))}
           </NativeSelect>
         )}
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by Lead ID, name, email or phone…" className="pl-8" aria-label="Search leads" />
-        </div>
+        {hasFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearch('')
+              update({ program_id: '', lead_source_id: '', stage_id: '', assigned_to: '', search: '' })
+            }}
+          >
+            <X /> Clear
+          </Button>
+        )}
       </div>
 
-      {(filters.flag || filters.scope === 'mine') && (
-        <div className="mb-3 flex flex-wrap gap-2">
-          {filters.flag && (
-            <button type="button" onClick={() => update({ flag: '' })}>
-              <Pill tone="brand" className="h-6 normal-case">
-                {FLAG_LABELS[filters.flag] ?? filters.flag} <X className="size-3" />
-              </Pill>
-            </button>
-          )}
-          {filters.scope === 'mine' && (
-            <button type="button" onClick={() => update({ scope: '' })}>
-              <Pill tone="brand" className="h-6 normal-case">
-                My assigned leads <X className="size-3" />
-              </Pill>
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="rounded-xl border bg-card p-3 shadow-xs">
+      <div className="rounded-xl border bg-card">
         {isLoading ? (
-          <LoadingBlock />
+          <div className="p-4">
+            <LoadingBlock rows={8} />
+          </div>
         ) : error ? (
           <ErrorBlock error={error} onRetry={refetch} />
-        ) : data.data.length === 0 ? (
-          <EmptyState title="No leads match these filters" description="Try clearing a filter or searching with a different term." />
+        ) : rows.length === 0 ? (
+          <EmptyState title="No leads match" description="Clear a filter or try a different search." />
         ) : (
           <div className={cn('transition-opacity', isFetching && 'opacity-70')}>
             <Table>
-              <TableHeader className="bg-muted/50 text-[11px] tracking-wide [&_th]:leading-tight [&_th]:whitespace-normal">
+              <TableHeader className="[&_th]:h-10 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
                 <TableRow>
-                  <SortHead sort={filters.sort} onSort={toggleSort} column="name" />
-                  <TableHead className="uppercase">Phone</TableHead>
-                  <TableHead className="uppercase">Email</TableHead>
-                  <TableHead className="uppercase">Program Interest</TableHead>
-                  <SortHead sort={filters.sort} onSort={toggleSort} column="last_contact_at" />
-                  <TableHead className="uppercase">Lead Source</TableHead>
-                  <TableHead className="uppercase">Status</TableHead>
-                  <SortHead sort={filters.sort} onSort={toggleSort} column="assigned_to" />
-                  <SortHead sort={filters.sort} onSort={toggleSort} column="days_in_stage" />
-                  <TableHead className="text-right uppercase">Actions</TableHead>
+                  {canBulk && (
+                    <TableHead className="w-10 pl-4">
+                      <Checkbox
+                        aria-label="Select all leads on this page"
+                        checked={allSelected}
+                        onCheckedChange={(v) => setSelected(v === true ? rows.map((r) => r.lead_id) : [])}
+                      />
+                    </TableHead>
+                  )}
+                  <SortHead column="name" sort={filters.sort} dir={filters.dir} onSort={toggleSort} className={cn(!canBulk && 'pl-4')} />
+                  <TableHead>Contact</TableHead>
+                  <TableHead>Programme</TableHead>
+                  <TableHead>Stage</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Owner</TableHead>
+                  <SortHead column="last_contact_at" sort={filters.sort} dir={filters.dir} onSort={toggleSort} />
+                  <SortHead column="days_in_stage" sort={filters.sort} dir={filters.dir} onSort={toggleSort} />
+                  <TableHead className="w-12 pr-4">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.data.map((lead) => (
-                  <TableRow
-                    key={lead.lead_id}
-                    className={cn('cursor-pointer text-[13px]', lead.follow_up_required && 'bg-brand-50/50')}
-                    onClick={() => navigate(`/leads/${lead.lead_id}`)}
-                  >
-                    <TableCell className="min-w-28 whitespace-normal">
-                      <div className="font-medium">{lead.full_name}</div>
-                      <div className="text-[11px] text-muted-foreground">{lead.lead_number}</div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-brand-600">{lead.phone_number}</TableCell>
-                    <TableCell className="max-w-44 truncate text-brand-600">{lead.email}</TableCell>
-                    <TableCell className="max-w-36 min-w-28 whitespace-normal">{lead.program?.name}</TableCell>
-                    <TableCell className="w-24 whitespace-normal">{formatDate(lead.last_contact_at)}</TableCell>
-                    <TableCell>
-                      <SourceBadge source={lead.source} className="h-auto min-h-5 py-0.5 leading-tight whitespace-normal" />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
-                        <StageBadge stage={lead.stage} className="h-auto min-h-5 max-w-32 py-0.5 leading-tight whitespace-normal" />
-                        {lead.follow_up_required && <Pill tone="yellow">Follow up</Pill>}
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {lead.is_unassigned ? <span className="text-xs text-muted-foreground italic">Unassigned</span> : lead.assignee?.short_name}
-                    </TableCell>
-                    <TableCell>{lead.days_in_stage}d</TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end gap-1">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon-sm" asChild aria-label="View lead">
-                              <Link to={`/leads/${lead.lead_id}`}>
-                                <Eye />
-                              </Link>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>View</TooltipContent>
-                        </Tooltip>
-                        <Can permission="leads.edit">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="outline" size="icon-sm" asChild aria-label="Edit lead">
-                                <Link to={`/leads/${lead.lead_id}/edit`}>
-                                  <Pencil />
-                                </Link>
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Edit</TooltipContent>
-                          </Tooltip>
-                        </Can>
-                        <Can permission="leads.assign">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="icon-sm"
-                                aria-label="Reassign lead"
-                                className={cn(lead.is_unassigned && 'border-brand-500 text-brand-600')}
-                                onClick={() => setDialog({ type: 'reassign', lead })}
-                              >
-                                <UserPlus />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{lead.is_unassigned ? 'Assign' : 'Reassign'}</TooltipContent>
-                          </Tooltip>
-                        </Can>
+                {rows.map((lead) => {
+                  const isSelected = selected.includes(lead.lead_id)
+                  return (
+                    <TableRow key={lead.lead_id} className={cn('text-sm', isSelected && 'bg-ink-50')} data-state={isSelected ? 'selected' : undefined}>
+                      {canBulk && (
+                        <TableCell className="pl-4">
+                          <Checkbox
+                            aria-label={`Select ${lead.full_name}`}
+                            checked={isSelected}
+                            onCheckedChange={(v) => setSelected((s) => (v === true ? [...s, lead.lead_id] : s.filter((id) => id !== lead.lead_id)))}
+                          />
+                        </TableCell>
+                      )}
+                      <TableCell className={cn('min-w-40 whitespace-normal', !canBulk && 'pl-4')}>
+                        <Link to={`/leads/${lead.lead_id}`} className="font-medium hover:underline">
+                          {lead.full_name}
+                        </Link>
+                        <div className="tabular text-xs text-muted-foreground">{lead.lead_number}</div>
+                      </TableCell>
+                      <TableCell className="max-w-52">
+                        <div className="tabular truncate">{lead.phone_number}</div>
+                        <div className="truncate text-xs text-muted-foreground">{lead.email}</div>
+                      </TableCell>
+                      <TableCell className="max-w-40 min-w-32 whitespace-normal">{lead.program?.name}</TableCell>
+                      <TableCell>
+                        <StageBadge stage={lead.stage} />
+                        {lead.overdue_task_count > 0 ? (
+                          <div className="mt-1 text-xs font-medium text-brand-600">Follow-up overdue</div>
+                        ) : lead.due_today_count > 0 ? (
+                          <div className="mt-1 text-xs text-amber-800">Follow-up due today</div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <SourceLabel source={lead.source} className="text-sm" />
+                      </TableCell>
+                      <TableCell>
+                        {lead.is_unassigned ? (
+                          <span className="text-muted-foreground">Unassigned</span>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            <UserAvatar user={lead.assignee} size="sm" />
+                            <span className="whitespace-nowrap">{lead.assignee?.short_name}</span>
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="tabular whitespace-nowrap text-muted-foreground">{formatDate(lead.last_contact_at, 'MMM d')}</TableCell>
+                      <TableCell className="tabular text-muted-foreground">{lead.days_in_stage}d</TableCell>
+                      <TableCell className="pr-4">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon-sm" aria-label="More actions">
+                            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${lead.full_name}`}>
                               <MoreHorizontal />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}`)}>Open</DropdownMenuItem>
+                            {can('leads.edit') && <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/edit`)}>Edit details</DropdownMenuItem>}
                             {can('leads.change_stage') && <DropdownMenuItem onSelect={() => setDialog({ type: 'stage', lead })}>Change stage</DropdownMenuItem>}
-                            <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/follow-ups`)}>Follow-ups & activities</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/documents`)}>Documents</DropdownMenuItem>
+                            {can('leads.assign') && (
+                              <DropdownMenuItem onSelect={() => setDialog({ type: 'reassign', lead })}>{lead.is_unassigned ? 'Assign' : 'Reassign'}</DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/follow-ups`)}>Follow-ups</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/documents`)}>Documents</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => navigate(`/leads/${lead.lead_id}/convert`)}>Convert to application</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
-            <Pager meta={data.meta} label="leads" onPageChange={(page) => update({ page: String(page) })} />
+            <div className="border-t px-3 pb-3">
+              <Pager meta={data.meta} label="leads" onPageChange={(page) => update({ page: String(page) })} />
+            </div>
           </div>
         )}
       </div>
 
+      {selected.length > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk actions"
+          data-surface="dark"
+          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink-900 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
+        >
+          <span className="tabular">{selected.length} selected</span>
+          <Button size="sm" onClick={() => setBulkOpen(true)}>
+            Reassign
+          </Button>
+          <Button size="sm" variant="ghost" className="text-white hover:bg-white/10 hover:text-white" onClick={() => setSelected([])}>
+            Clear
+          </Button>
+        </div>
+      )}
+
+      <BulkReassignDialog leadIds={selected} open={bulkOpen} onOpenChange={setBulkOpen} onDone={() => setSelected([])} />
       <ReassignDialog lead={dialog.type === 'reassign' ? dialog.lead : null} open={dialog.type === 'reassign'} onOpenChange={(o) => !o && setDialog({ type: null, lead: null })} />
       <MoveStageDialog lead={dialog.type === 'stage' ? dialog.lead : null} open={dialog.type === 'stage'} onOpenChange={(o) => !o && setDialog({ type: null, lead: null })} />
     </>

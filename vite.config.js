@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -12,7 +12,8 @@ const spaFallback = () => ({
   name: 'spa-404-fallback',
   apply: 'build',
   closeBundle() {
-    copyFileSync(path.resolve(import.meta.dirname, 'dist/index.html'), path.resolve(import.meta.dirname, 'dist/404.html'))
+    const index = path.resolve(import.meta.dirname, 'dist/index.html')
+    if (existsSync(index)) copyFileSync(index, path.resolve(import.meta.dirname, 'dist/404.html'))
   },
 })
 

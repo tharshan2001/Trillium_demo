@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { formatDateTime, fromDateTimeInput } from '@/lib/format'
 import { useLookups } from '@/lib/query'
 import { useCreateTask, useUpdateTask } from '../api'
+import { DateTimePicker } from '@/components/common/DatePicker'
 
 function PanelForm({ lead, task, prompt, onDone }) {
   const { user } = useAuth()
@@ -73,7 +74,7 @@ function PanelForm({ lead, task, prompt, onDone }) {
           </Field>
         ) : (
           <Field label="Due Date" htmlFor="fu_due" required error={errors.due_at} help="Toronto time.">
-            <Input id="fu_due" type="datetime-local" value={form.due_at} onChange={set('due_at')} aria-invalid={!!errors.due_at} />
+            <DateTimePicker id="fu_due" value={form.due_at} onChange={(v) => setForm((f) => ({ ...f, due_at: v }))} invalid={!!errors.due_at} />
           </Field>
         )}
         <Field label="Assigned To" htmlFor="fu_assigned" required error={errors.assigned_to}>
@@ -115,7 +116,7 @@ export function FollowUpPanel({ lead, task, prompt = false, open, onOpenChange }
       <SheetContent className="w-full gap-0 sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle className="flex items-center gap-2">
-            <CalendarPlus className="size-5 text-brand-500" /> {task ? 'Edit Follow-Up' : 'Add Follow-Up'}
+            <CalendarPlus className="size-5 text-ink-500" aria-hidden /> {task ? 'Edit follow-up' : 'New follow-up'}
           </SheetTitle>
           <SheetDescription>{lead?.full_name}</SheetDescription>
         </SheetHeader>

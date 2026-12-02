@@ -224,6 +224,20 @@ export const activityHandlers = [
     return { task: serializeTask(task), prompt_next_action: active && !hasNext, lead_id: lead.lead_id }
   }),
 
+  /** Undo a completion: the task returns to its previous open state. */
+  route.post('/tasks/:id/reopen', ({ request, params }) => {
+    const user = requireUser(request, 'tasks.manage')
+    const { task, lead } = findTaskFor(user, params.id)
+    if (task.status !== 'Completed') fail(422, 'Only completed tasks can be reopened.')
+    task.status = 'Assigned'
+    task.completion_outcome = null
+    task.completed_at = null
+    task.completed_by = null
+    task.updated_at = nowIso()
+    addActivity(lead.lead_id, 'task_updated', `Task reopened: ${task.subject}`, { by: user.user_id, related: { type: 'task', id: task.task_id } })
+    return serializeTask(task)
+  }),
+
   route.post('/tasks/:id/cancel', async ({ request, params }) => {
     const user = requireUser(request, 'tasks.manage')
     const { task, lead } = findTaskFor(user, params.id)

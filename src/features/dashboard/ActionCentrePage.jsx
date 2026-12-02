@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ClipboardCheck } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { NativeSelect } from '@/components/common/form'
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Pager, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -19,7 +19,8 @@ const CATEGORIES = {
 
 export function ActionCentrePage() {
   const { can } = useAuth()
-  const [category, setCategory] = useState('')
+  const [params] = useSearchParams()
+  const [category, setCategory] = useState(params.get('category') ?? '')
   const [view, setView] = useState(can('dashboard.team_view') ? 'team' : 'mine')
   const [page, setPage] = useState(1)
   const { data, isLoading, error, refetch } = useQuery({
@@ -31,8 +32,7 @@ export function ActionCentrePage() {
   return (
     <>
       <PageHeader
-        title="Applicants Requiring Action"
-        icon={ClipboardCheck}
+        title="Applicants needing action"
         breadcrumbs={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Action Centre' }]}
         description="Leads and applicants that need a follow-up, a decision or missing information."
       />
