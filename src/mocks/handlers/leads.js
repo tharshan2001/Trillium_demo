@@ -1,5 +1,4 @@
 import { STAGE_BY_CODE, STAGE_BY_ID, STAGES } from '@/lib/constants'
-import { can } from '@/lib/permissions'
 import { getDb, nextId, nowIso } from '../db'
 import { fail, json, paginate, readBody, requireUser, route, validationError } from '../http'
 import {
@@ -17,7 +16,6 @@ import {
   validateLeadInput,
   visibleLeads,
   applicationForLead,
-  documentChecklist,
 } from '../services'
 import { applyStageMove, checkStageMove } from '../stage-rules'
 
@@ -248,11 +246,7 @@ function reassign(lead, toUserId, reason, actor) {
 }
 
 function leadDetail(lead) {
-  return {
-    ...serializeLead(lead),
-    application: serializeApplication(applicationForLead(lead.lead_id)),
-    documents: documentChecklist(lead),
-  }
+  return { ...serializeLead(lead), application: serializeApplication(applicationForLead(lead.lead_id)) }
 }
 
 export const leadHandlers = [
@@ -333,44 +327,6 @@ export const leadHandlers = [
     addAudit('lead', lead.lead_id, 'updated', { by: user.user_id, changes })
     addActivity(lead.lead_id, 'lead_updated', `Lead details updated (${Object.keys(changes).length} field${Object.keys(changes).length > 1 ? 's' : ''})`, { by: user.user_id })
     return leadDetail(lead)
-  }),
-
-  /** Every stage with whether the user can move this lead there now, and why not. */
-  route.get('/leads/:id/stage-options', ({ request, params }) => {
-    const user = requireUser(request)
-    const lead = getDb().leads.find((l) => l.lead_id === Number(params.id))
-    if (!lead) fail(404, 'Lead not found.')
-    if (!canSeeLead(user, lead) && !can(user, 'leads.confirm_start')) fail(403, 'This lead is not assigned to you.')
-    const at = nowIso()
-    return {
-      data: STAGES.map((stage) => {
-        if (stage.stage_id === lead.current_stage_id) return { stage, state: 'current', missing: [], fields: [] }
-        const permission = stage.stage_code === 'STARTED_PROGRAM' ? 'leads.confirm_start' : 'leads.change_stage'
-        if (!can(user, permission)) return { stage, state: 'not_permitted', missing: ['Your role cannot move leads to this stage.'], fields: [] }
-        const { missing, errors } = checkStageMove(lead, stage.stage_code, {}, user, at)
-        if (missing.length) return { stage, state: 'blocked', missing, fields: [] }
-        if (Object.keys(errors).length) return { stage, state: 'needs_input', missing: [], fields: Object.keys(errors) }
-        return { stage, state: 'allowed', missing: [], fields: [] }
-      }),
-    }
-  }),
-
-  route.post('/leads/bulk-assign', async ({ request }) => {
-    const user = requireUser(request, 'leads.assign')
-    const { lead_ids = [], assigned_to, reason = '' } = await readBody(request)
-    const errors = {}
-    if (!lead_ids.length) errors.lead_ids = 'Select at least one lead.'
-    if (!assigned_to) errors.assigned_to = 'Select the staff member to assign.'
-    if (!reason.trim()) errors.reason = 'A reassignment reason is required.'
-    if (Object.keys(errors).length) validationError(errors)
-    let moved = 0
-    for (const id of lead_ids) {
-      const lead = findLeadFor(user, id)
-      if (lead.assigned_to === Number(assigned_to)) continue
-      reassign(lead, assigned_to, reason.trim(), user)
-      moved++
-    }
-    return { moved }
   }),
 
   route.get('/leads/:id/audit', ({ request, params }) => {

@@ -12,7 +12,7 @@ import { useAddNote } from '@/features/leads/api'
 import { ReassignDialog } from '@/features/leads/assignment/ReassignDialog'
 import { FollowUpPanel } from '@/features/leads/followups/FollowUpPanel'
 import { TaskActionDialog } from '@/features/leads/followups/TaskActionDialog'
-import { formatDue } from '@/lib/format'
+import { formatRelative } from '@/lib/format'
 import { useClock, useLookups } from '@/lib/query'
 import { cn } from '@/lib/utils'
 
@@ -60,12 +60,12 @@ export function ActionItemsTable({ items, compact = false }) {
     is_unassigned: item.assignee?.user_id === lookups?.team_manager_id,
   })
   const taskShape = (item) => ({ task_id: item.task_id, subject: item.action_required, due_at: item.due_at })
-  const program = (id) => lookups?.programs.find((p) => p.program_id === id)?.name
+  const program = (id) => lookups?.programs.find((p) => p.program_id === id)?.code
 
   return (
     <>
       <Table>
-        <TableHeader className="[&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
+        <TableHeader className="bg-muted/50 text-[11px] uppercase">
           <TableRow>
             <TableHead>Applicant</TableHead>
             <TableHead>Program</TableHead>
@@ -83,7 +83,7 @@ export function ActionItemsTable({ items, compact = false }) {
             return (
               <TableRow key={item.key} className="text-[13px]">
                 <TableCell className="font-medium">
-                  <Link to={`/leads/${item.lead_id}`} className="hover:underline">
+                  <Link to={`/leads/${item.lead_id}`} className="hover:text-brand-600">
                     {item.applicant}
                   </Link>
                 </TableCell>
@@ -95,8 +95,8 @@ export function ActionItemsTable({ items, compact = false }) {
                   </TableCell>
                 )}
                 {!compact && <TableCell>{item.assignee?.short_name}</TableCell>}
-                <TableCell className={cn('tabular whitespace-nowrap', overdue ? 'font-medium text-brand-600' : 'text-muted-foreground')}>
-                  {item.due_at ? formatDue(item.due_at, now) : '—'}
+                <TableCell className={cn('whitespace-nowrap', overdue && 'font-semibold text-brand-600')}>
+                  {item.due_at ? (overdue ? 'Overdue' : formatRelative(item.due_at, now)) : '—'}
                 </TableCell>
                 {!compact && (
                   <TableCell>

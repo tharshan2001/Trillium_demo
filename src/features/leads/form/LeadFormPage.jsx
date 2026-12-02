@@ -18,7 +18,6 @@ import { applyServerErrors, useApiMutation, useLookups } from '@/lib/query'
 import { useLead } from '../api'
 import { ReassignDialog } from '../assignment/ReassignDialog'
 import { MoveStageDialog } from '../pipeline/MoveStageDialog'
-import { DatePicker } from '@/components/common/DatePicker'
 
 const phoneRe = /^\+?[\d\s().-]{10,20}$/
 
@@ -146,15 +145,15 @@ function LeadForm({ lead }) {
   return (
     <>
       <PageHeader
-        title={isEdit ? `Edit ${lead.full_name}` : 'Add a lead'}
+        title={isEdit ? 'Edit Lead' : 'Add New Lead'}
         breadcrumbs={[
           { label: 'Lead Management', to: '/leads' },
           ...(isEdit ? [{ label: lead.full_name, to: `/leads/${lead.lead_id}` }] : []),
-          { label: isEdit ? 'Edit' : 'Add a lead' },
+          { label: isEdit ? 'Edit Lead' : 'Add New Lead' },
         ]}
       />
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid max-w-4xl gap-5">
-        <div className="grid gap-5">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
+        <div className="grid gap-4 xl:grid-cols-2">
           <SectionCard title="Personal Information" description="Basic contact details for the prospective student." icon={User}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="First Name" htmlFor="first_name" required error={errors.first_name?.message}>
@@ -226,11 +225,7 @@ function LeadForm({ lead }) {
                 </NativeSelect>
               </Field>
               <Field label="Preferred Start Date" htmlFor="preferred_start_date">
-                <Controller
-                  name="preferred_start_date"
-                  control={control}
-                  render={({ field }) => <DatePicker id="preferred_start_date" value={field.value ?? ''} onChange={field.onChange} placeholder="Not decided" />}
-                />
+                <Input id="preferred_start_date" type="date" {...register('preferred_start_date')} />
               </Field>
               <Field label="Priority" htmlFor="priority" required>
                 <NativeSelect id="priority" {...register('priority')}>
@@ -243,11 +238,11 @@ function LeadForm({ lead }) {
           </SectionCard>
         </div>
 
-        <div className="grid gap-5">
+        <div className="grid gap-4 xl:grid-cols-2">
           <SectionCard title="Assignment & Stage" description="New leads start at New Lead and go to the TVI Team Manager." icon={UserCog}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Current Stage" help={isEdit ? 'Change the stage from the pipeline.' : 'Set automatically.'}>
-                <div className="flex h-8 items-center justify-between rounded-lg border bg-muted/60 px-2.5">
+                <div className="flex h-8 items-center justify-between rounded-lg border bg-brand-50/60 px-2.5">
                   <StageBadge stage={isEdit ? lead.stage : { stage_code: 'NEW_LEAD', stage_name: 'New Lead' }} />
                   {isEdit && can('leads.change_stage') ? (
                     <Button type="button" variant="link" size="xs" onClick={() => setDialog('stage')}>
@@ -338,18 +333,18 @@ function LeadForm({ lead }) {
           </SectionCard>
         </div>
 
-        <div className="sticky bottom-0 -mx-4 flex items-center justify-end gap-2 border-t bg-page/95 px-4 py-3 backdrop-blur-sm lg:-mx-8 lg:px-8">
-          {isDirty && (
-            <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
-              <Info className="size-3.5" aria-hidden /> Unsaved changes
-            </span>
-          )}
+        <div className="flex items-center gap-2">
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? <Loader2 className="animate-spin" /> : !isEdit && <Plus />} {isEdit ? 'Save Changes' : 'Save Lead'}
+          </Button>
           <Button type="button" variant="outline" onClick={() => navigate(isEdit ? `/leads/${lead.lead_id}` : '/leads')}>
             Cancel
           </Button>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? <Loader2 className="animate-spin" /> : !isEdit && <Plus />} {isEdit ? 'Save changes' : 'Save lead'}
-          </Button>
+          {isEdit && isDirty && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Info className="size-3.5" /> Unsaved changes
+            </span>
+          )}
         </div>
       </form>
 
@@ -371,7 +366,7 @@ function LeadForm({ lead }) {
                   <p className="truncate text-xs text-muted-foreground">
                     {d.email} · {d.phone_number} · {d.stage_name} · {d.assignee?.name}
                   </p>
-                  <p className="text-xs text-amber-700">Matches on {d.matched_on.join(' & ')}</p>
+                  <p className="text-[11px] text-amber-700">Matches on {d.matched_on.join(' & ')}</p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
                   <Link to={`/leads/${d.lead_id}`}>Open</Link>

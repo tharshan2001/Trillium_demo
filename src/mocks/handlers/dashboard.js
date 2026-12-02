@@ -119,31 +119,15 @@ export const dashboardHandlers = [
       count: apps.filter((a) => a.status === status).length,
     }))
 
-    // SRS §3.2 item 4: today's work – overdue first, then due today, with the lead's contact details.
-    const queue = openTasks
-      .filter((t) => Date.parse(t.due_at) < nowMs || torontoDateKey(t.due_at) === today)
-      .sort((a, b) => {
-        const ao = Date.parse(a.due_at) < nowMs ? 0 : 1
-        const bo = Date.parse(b.due_at) < nowMs ? 0 : 1
-        return ao - bo || a.due_at.localeCompare(b.due_at)
-      })
-      .map((t) => {
-        const lead = leadById.get(t.lead_id)
-        return {
-          ...t,
-          assignee: userRef(t.assigned_to),
-          is_overdue: Date.parse(t.due_at) < nowMs,
-          lead: {
-            lead_id: lead.lead_id,
-            full_name: fullName(lead),
-            phone_number: lead.phone_number,
-            email: lead.email,
-            program_id: lead.program_id,
-            stage: STAGE_BY_ID[lead.current_stage_id],
-          },
-        }
-      })
-    const doneToday = tasks.filter((t) => t.status === 'Completed' && t.completed_at && torontoDateKey(t.completed_at) === today).length
+    const todayTasks = tasks
+      .filter((t) => torontoDateKey(t.due_at) === today && (isOpenTask(t) || t.status === 'Completed'))
+      .sort((a, b) => Number(isOpenTask(b)) - Number(isOpenTask(a)) || a.due_at.localeCompare(b.due_at))
+      .map((t) => ({
+        ...t,
+        assignee: userRef(t.assigned_to),
+        is_overdue: isOpenTask(t) && Date.parse(t.due_at) < nowMs,
+        lead: { lead_id: t.lead_id, full_name: fullName(leadById.get(t.lead_id)) },
+      }))
 
     const pendingDocuments = []
     for (const doc of db.lead_documents) {
@@ -188,9 +172,8 @@ export const dashboardHandlers = [
       },
       pipeline: STAGES.map((stage) => ({ ...stage, count: leads.filter((l) => l.current_stage_id === stage.stage_id).length })),
       total_leads: leads.length,
-      today_queue: queue.slice(0, 8),
-      today_queue_total: queue.length,
-      done_today: doneToday,
+      today_tasks: todayTasks.slice(0, 6),
+      today_tasks_total: todayTasks.length,
       new_leads: [...leads]
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .slice(0, 5)

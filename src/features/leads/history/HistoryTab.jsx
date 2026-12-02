@@ -60,7 +60,7 @@ export function HistoryTab() {
         ) : (
           <>
             <Table>
-              <TableHeader className="[&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
+              <TableHeader className="bg-muted/50 text-[11px] uppercase">
                 <TableRow>
                   <TableHead>Stage Change</TableHead>
                   <TableHead>Changed By</TableHead>
@@ -96,7 +96,7 @@ export function HistoryTab() {
           <LoadingBlock />
         ) : (
           <Table>
-            <TableHeader className="[&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
+            <TableHeader className="bg-muted/50 text-[11px] uppercase">
               <TableRow>
                 <TableHead>Assigned To</TableHead>
                 <TableHead>Method</TableHead>

@@ -70,9 +70,9 @@ export function DemoTools() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <FlaskConical className="text-muted-foreground" aria-hidden />
+          <FlaskConical className="text-brand-500" />
           <span className="hidden sm:inline">Demo</span>
-          {offset !== 0 && <span className="rounded bg-amber-100 px-1 text-xs font-medium text-amber-800">clock shifted</span>}
+          {offset !== 0 && <span className="rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">clock shifted</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">

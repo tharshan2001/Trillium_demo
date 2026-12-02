@@ -18,7 +18,7 @@ export function FileDropzone({ file, onChange, error }) {
   if (file) {
     return (
       <div className={cn('flex items-center gap-3 rounded-lg border p-3', error && 'border-destructive')}>
-        <FileText className="size-8 shrink-0 text-ink-400" aria-hidden />
+        <FileText className="size-8 shrink-0 text-brand-500" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{file.name}</p>
           <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
@@ -48,12 +48,12 @@ export function FileDropzone({ file, onChange, error }) {
         error && 'border-destructive',
       )}
     >
-      <CloudUpload className="size-7 text-ink-400" aria-hidden />
+      <CloudUpload className="size-7 text-brand-500" />
       <p className="text-xs text-muted-foreground">Drag and drop file here, or</p>
       <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
         Browse File
       </Button>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-muted-foreground">
         Supported: {DOCUMENT_UPLOAD.label} (Max {formatBytes(DOCUMENT_UPLOAD.maxBytes)})
       </p>
       <input

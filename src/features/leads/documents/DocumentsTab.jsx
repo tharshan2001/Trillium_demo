@@ -19,49 +19,10 @@ import { VERIFICATION_STATUSES } from '@/lib/constants'
 import { checkFile, downloadFile, openFile } from '@/lib/files'
 import { formatBytes, formatDate, formatDateTime } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
-import { cn } from '@/lib/utils'
 import { useApiMutation, useClock, useLookups } from '@/lib/query'
 import { useDocumentVersions, useLeadDocuments } from '../api'
-import { DatePicker } from '@/components/common/DatePicker'
 
 const isExpired = (doc, now) => doc.expiry_date && new Date(doc.expiry_date) < new Date(now)
-
-function DocumentChecklist({ checklist, canUpload, onUpload, onOpen }) {
-  const pct = checklist.total ? Math.round((checklist.verified / checklist.total) * 100) : 0
-  return (
-    <SectionCard
-      title="Admission checklist"
-      description={checklist.complete ? 'All required documents are verified.' : `${checklist.verified} of ${checklist.total} required documents verified`}
-      bodyClassName="pt-2"
-    >
-      <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist completion">
-        <div className={cn('h-full rounded-full', checklist.complete ? 'bg-emerald-600' : 'bg-brand-500')} style={{ width: `${pct}%` }} />
-      </div>
-      <ul className="divide-y rounded-lg border">
-        {checklist.items.map((item) => (
-          <li key={item.type} className="flex items-center gap-3 px-3 py-2.5">
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{item.label}</span>
-              <span className="block truncate text-xs text-muted-foreground">{item.document_title ?? 'Not uploaded yet'}</span>
-            </span>
-            <StatusPill status={item.status === 'Verified' ? 'Valid' : item.status} />
-            {item.document_id ? (
-              <Button size="xs" variant="ghost" onClick={() => onOpen(item.document_id)}>
-                View
-              </Button>
-            ) : canUpload ? (
-              <Button size="xs" variant="outline" onClick={() => onUpload(item.type)}>
-                <Upload /> Upload
-              </Button>
-            ) : (
-              <span className="w-14" />
-            )}
-          </li>
-        ))}
-      </ul>
-    </SectionCard>
-  )
-}
 
 function DocStatus({ doc, now }) {
   if (doc.is_archived) return <StatusPill status="Archived" />
@@ -69,9 +30,9 @@ function DocStatus({ doc, now }) {
   return <StatusPill status={doc.verification_status} />
 }
 
-function UploadPanel({ lead, replacing, initialType, open, onOpenChange }) {
+function UploadPanel({ lead, replacing, open, onOpenChange }) {
   const { data: lookups } = useLookups()
-  const [form, setForm] = useState({ document_type: initialType ?? '', document_title: '', expiry_date: '', description: '' })
+  const [form, setForm] = useState({ document_type: '', document_title: '', expiry_date: '', description: '' })
   const [file, setFile] = useState(null)
   const [errors, setErrors] = useState({})
   const reset = () => {
@@ -120,7 +81,7 @@ function UploadPanel({ lead, replacing, initialType, open, onOpenChange }) {
       <SheetContent className="w-full gap-0 sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle className="flex items-center gap-2">
-            <Upload className="size-5 text-ink-500" aria-hidden /> {replacing ? 'Replace document' : 'Upload document'}
+            <Upload className="size-5 text-brand-500" /> {replacing ? 'Replace Document' : 'Upload Document'}
           </SheetTitle>
           <SheetDescription>{replacing ? `${replacing.document_title} – the current file becomes version ${replacing.version_number}.` : lead.full_name}</SheetDescription>
         </SheetHeader>
@@ -153,7 +114,7 @@ function UploadPanel({ lead, replacing, initialType, open, onOpenChange }) {
               />
             </Field>
             <Field label="Expiry Date" htmlFor="expiry_date" help="Where applicable (e.g. passport, permit, test result).">
-              <DatePicker id="expiry_date" value={form.expiry_date} onChange={(v) => setForm((f) => ({ ...f, expiry_date: v }))} placeholder="No expiry" />
+              <Input id="expiry_date" type="date" value={form.expiry_date} onChange={set('expiry_date')} />
             </Field>
             {!replacing && (
               <Field label="Description (Optional)" htmlFor="description" error={errors.description}>
@@ -268,24 +229,12 @@ export function DocumentsTab() {
   const download = run(downloadFile)
 
   return (
-    <div className="grid gap-5">
-      <DocumentChecklist
-        checklist={lead.documents}
-        canUpload={manage}
-        onUpload={(type) => {
-          setPanel({ open: true, replacing: null, type })
-        }}
-        onOpen={(id) => {
-          const doc = docs.find((d) => d.document_id === id)
-          if (doc) view(doc)
-        }}
-      />
     <SectionCard
-      title="All documents"
+      title="Lead Documents"
       actions={
         manage && (
-          <Button size="sm" variant="ink" onClick={() => setPanel({ open: true, replacing: null })}>
-            <Upload /> Upload document
+          <Button size="sm" onClick={() => setPanel({ open: true, replacing: null })}>
+            <Upload /> Upload Document
           </Button>
         )
       }
@@ -326,7 +275,7 @@ export function DocumentsTab() {
         <EmptyState title="No documents" description="Upload ID, education and application documents for this lead." />
       ) : (
         <Table>
-          <TableHeader className="[&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_th]:leading-tight [&_th]:whitespace-normal">
+          <TableHeader className="bg-muted/50 text-[11px] tracking-wide uppercase [&_th]:leading-tight [&_th]:whitespace-normal">
             <TableRow>
               <TableHead className="w-8">
                 <Checkbox
@@ -358,22 +307,26 @@ export function DocumentsTab() {
                     />
                   </TableCell>
                   <TableCell>
-                    <button type="button" onClick={() => view(doc)} className="flex items-center gap-2 rounded-sm text-left hover:underline">
-                      <Icon className="size-5 shrink-0 text-ink-400" aria-hidden />
+                    <button type="button" onClick={() => view(doc)} className="flex items-center gap-2 text-left hover:text-brand-600">
+                      <Icon className="size-5 shrink-0 text-brand-500" />
                       <span>
                         <span className="block max-w-48 truncate font-medium">{doc.original_filename}</span>
-                        <span className="block text-xs text-muted-foreground">{formatBytes(doc.file_size)}</span>
+                        <span className="block text-[11px] text-muted-foreground">{formatBytes(doc.file_size)}</span>
                       </span>
                     </button>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{doc.document_type}</TableCell>
+                  <TableCell>
+                    <Pill tone="purple" className="normal-case">
+                      {doc.document_type}
+                    </Pill>
+                  </TableCell>
                   <TableCell>v{doc.version_number}</TableCell>
                   <TableCell>{doc.uploader?.short_name}</TableCell>
                   <TableCell className="whitespace-normal">{formatDate(doc.uploaded_at)}</TableCell>
                   <TableCell className="whitespace-normal">{formatDate(doc.expiry_date)}</TableCell>
                   <TableCell>
                     <DocStatus doc={doc} now={now} />
-                    {doc.verification_remarks && <p className="mt-1 max-w-40 text-xs text-muted-foreground">{doc.verification_remarks}</p>}
+                    {doc.verification_remarks && <p className="mt-1 max-w-40 text-[11px] text-muted-foreground">{doc.verification_remarks}</p>}
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
@@ -411,16 +364,9 @@ export function DocumentsTab() {
           </TableBody>
         </Table>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">Showing {docs.length} documents</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">Showing {docs.length} documents</p>
 
-      <UploadPanel
-        key={panel.type ?? 'any'}
-        lead={lead}
-        replacing={panel.replacing}
-        initialType={panel.type}
-        open={panel.open}
-        onOpenChange={(o) => !o && setPanel({ open: false, replacing: null })}
-      />
+      <UploadPanel lead={lead} replacing={panel.replacing} open={panel.open} onOpenChange={(o) => !o && setPanel({ open: false, replacing: null })} />
 
       <Dialog open={!!dialog.type} onOpenChange={(o) => !o && setDialog({ type: null, doc: null })}>
         <DialogContent className="sm:max-w-md">
@@ -450,6 +396,5 @@ export function DocumentsTab() {
         </DialogContent>
       </Dialog>
     </SectionCard>
-    </div>
   )
 }

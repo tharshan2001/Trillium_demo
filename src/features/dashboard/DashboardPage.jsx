@@ -1,133 +1,102 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CheckCircle2, Construction, Mail, Phone } from 'lucide-react'
-import { Link } from 'react-router'
+import {
+  AlertTriangle,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  CloudUpload,
+  Construction,
+  FileClock,
+  FileSignature,
+  FileText,
+  History,
+  Info,
+  TriangleAlert,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { StageBadge, StatusPill } from '@/components/common/badges'
+import { Pill, StageBadge, StatusPill } from '@/components/common/badges'
+import { NativeSelect } from '@/components/common/form'
 import { EmptyState, ErrorBlock, LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TaskActionDialog } from '@/features/leads/followups/TaskActionDialog'
 import { api } from '@/lib/api-client'
 import { ROLE_LABELS } from '@/lib/constants'
-import { formatDate, formatDue, formatRelative, greeting } from '@/lib/format'
-import { useClock, useLookups } from '@/lib/query'
+import { formatDate, formatRelative, greeting } from '@/lib/format'
+import { useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { StageFunnel } from './StageFunnel'
+import { ActionItemsTable } from './ActionItemsTable'
 
-function StatLink({ to, value, label }) {
+function SummaryCard({ label, value, icon: Icon, to, tone }) {
   return (
-    <Link to={to} className="group inline-flex items-baseline gap-1.5 rounded-sm">
-      <span className="tabular text-base font-semibold text-foreground">{value}</span>
-      <span className="text-sm text-muted-foreground group-hover:text-foreground group-hover:underline">{label}</span>
+    <Link to={to} className="group rounded-xl border bg-card p-4 shadow-xs transition hover:border-brand-200 hover:shadow-sm">
+      <Icon className={cn('size-6', tone === 'red' ? 'text-red-600' : 'text-brand-500')} />
+      <p className="mt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+      <p className="text-3xl font-bold">{value}</p>
     </Link>
   )
 }
 
-function TodayQueue({ data, view, onComplete, now, canManage }) {
-  const overdue = data.today_queue.filter((t) => t.is_overdue).length
+function PipelineStrip({ stages, total }) {
+  const ref = useRef(null)
+  const [progress, setProgress] = useState(0)
+  const scroll = (dir) => ref.current?.scrollBy({ left: dir * 360, behavior: 'smooth' })
+  const onScroll = () => {
+    const el = ref.current
+    if (el) setProgress(el.scrollLeft / Math.max(1, el.scrollWidth - el.clientWidth))
+  }
   return (
     <SectionCard
-      title="Today"
-      description={`${overdue} overdue · ${data.today_queue_total - overdue} due today · ${data.done_today} done`}
+      title="ADMISSIONS PIPELINE"
       actions={
-        <Link to={`/tasks?when=open&scope=${view}`} className="text-sm font-medium text-foreground hover:underline">
-          All tasks
-        </Link>
+        <span className="flex items-center gap-1 text-sm font-semibold">
+          <Info className="size-4 text-muted-foreground" /> Total Leads: {total}
+        </span>
       }
-      bodyClassName="px-2 pb-2 pt-1"
     >
-      {data.today_queue.length ? (
-        <ul className="divide-y">
-          {data.today_queue.map((task) => (
-            <li key={task.task_id} className="flex items-center gap-3 px-2 py-2.5">
-              {canManage && <Checkbox aria-label={`Complete: ${task.subject}`} checked={false} onCheckedChange={() => onComplete(task)} className="size-[18px]" />}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{task.subject}</p>
-                <p className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                  <Link to={`/leads/${task.lead.lead_id}/follow-ups`} className="truncate font-medium text-foreground hover:underline">
-                    {task.lead.full_name}
-                  </Link>
-                  <span aria-hidden>·</span>
-                  <span className="truncate">{task.lead.stage.stage_name}</span>
-                  {view === 'team' && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span className="truncate">{task.assignee?.short_name}</span>
-                    </>
-                  )}
-                </p>
-              </div>
-              <span className={cn('tabular shrink-0 text-xs whitespace-nowrap', task.is_overdue ? 'font-medium text-brand-600' : 'text-muted-foreground')}>
-                {formatDue(task.due_at, now)}
-              </span>
-              <div className="flex shrink-0 gap-0.5">
-                <Button variant="ghost" size="icon-sm" asChild aria-label={`Call ${task.lead.full_name}`}>
-                  <a href={`tel:${task.lead.phone_number}`}>
-                    <Phone />
-                  </a>
-                </Button>
-                <Button variant="ghost" size="icon-sm" asChild aria-label={`Email ${task.lead.full_name}`}>
-                  <a href={`mailto:${task.lead.email}`}>
-                    <Mail />
-                  </a>
-                </Button>
-              </div>
-            </li>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="icon-sm" className="shrink-0 rounded-full" onClick={() => scroll(-1)} aria-label="Scroll pipeline left">
+          <ChevronLeft />
+        </Button>
+        <div ref={ref} onScroll={onScroll} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+          {stages.map((stage, i) => (
+            <div key={stage.stage_id} className="flex shrink-0 items-center gap-1">
+              {i > 0 && <ChevronRight className="size-4 text-brand-200" />}
+              <Link
+                to={`/leads?stage_id=${stage.stage_id}`}
+                className="flex h-[68px] w-[92px] flex-col items-center justify-center rounded-lg bg-muted/70 px-1 text-center transition hover:bg-brand-50"
+              >
+                <span className="text-[11px] leading-tight font-semibold">{stage.stage_name}</span>
+                <span className="mt-1 text-xl font-bold">{stage.count}</span>
+              </Link>
+            </div>
           ))}
-        </ul>
-      ) : (
-        <EmptyState icon={CheckCircle2} title="Nothing due today" description="Overdue and today's follow-ups will appear here." />
-      )}
-      {data.today_queue_total > data.today_queue.length && (
-        <Link to={`/tasks?when=open&scope=${view}`} className="flex items-center justify-center gap-1 border-t px-2 pt-2.5 pb-1 text-sm text-muted-foreground hover:text-foreground">
-          {data.today_queue_total - data.today_queue.length} more <ArrowRight className="size-3.5" />
-        </Link>
-      )}
+        </div>
+        <Button variant="outline" size="icon-sm" className="shrink-0 rounded-full text-brand-600" onClick={() => scroll(1)} aria-label="Scroll pipeline right">
+          <ChevronRight />
+        </Button>
+      </div>
+      <div className="mx-10 mt-3 h-1.5 rounded-full bg-muted">
+        <div className="h-full w-1/3 rounded-full bg-brand-500 transition-[margin]" style={{ marginLeft: `${progress * 66.6}%` }} />
+      </div>
     </SectionCard>
   )
 }
 
-function NeedsAttention({ items, total, programName, now }) {
-  return (
-    <SectionCard
-      title="Applicants needing action"
-      description={`${total} open items`}
-      actions={
-        <Link to="/action-centre" className="text-sm font-medium text-foreground hover:underline">
-          View all
-        </Link>
-      }
-      bodyClassName="px-2 pb-2 pt-1"
-    >
-      {items.length ? (
-        <ul className="divide-y">
-          {items.slice(0, 5).map((item) => (
-            <li key={item.key}>
-              <Link to={`/leads/${item.lead_id}`} className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/60">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{item.applicant}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {item.action_required} · {programName(item.program_id)}
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    'shrink-0 text-xs whitespace-nowrap',
-                    item.status === 'Overdue' || item.status === 'Escalated' ? 'font-medium text-brand-600' : 'text-muted-foreground',
-                  )}
-                >
-                  {item.due_at ? formatDue(item.due_at, now) : item.status === 'Waiting' ? 'Waiting' : 'Open'}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState title="Nothing needs attention" />
-      )}
-    </SectionCard>
-  )
+const ACTIVITY_ICONS = {
+  application_created: FileText,
+  application_updated: FileText,
+  document_uploaded: CloudUpload,
+  document_replaced: CloudUpload,
+  escalated: TriangleAlert,
+  lead_created: Users,
+  stage_changed: FileText,
+  assigned: UserPlus,
 }
 
 function LimitedDashboard({ user }) {
@@ -135,7 +104,7 @@ function LimitedDashboard({ user }) {
     <SectionCard>
       <EmptyState
         icon={Construction}
-        title={`The ${ROLE_LABELS[user.role]} workspace arrives in a later release`}
+        title={`${ROLE_LABELS[user.role]} workspace is coming in a later release`}
         description={
           user.role === 'LMS_MANAGER'
             ? 'Courses, trainers, sessions and assessments (SRS §3.4.4 onwards) are not part of this mock. Lead management is limited to TVI Team roles.'
@@ -149,150 +118,200 @@ function LimitedDashboard({ user }) {
 
 export function DashboardPage() {
   const { user, can } = useAuth()
+  const navigate = useNavigate()
   const { now } = useClock()
-  const { data: lookups } = useLookups()
   const [view, setView] = useState(can('dashboard.team_view') ? 'team' : 'mine')
   const [completing, setCompleting] = useState(null)
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', view],
     queryFn: () => api.get('/dashboard', { view }),
   })
-  const programName = (id) => lookups?.programs.find((p) => p.program_id === id)?.name ?? ''
-  const scopeParam = view === 'mine' ? '&scope=mine' : ''
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">{formatDate(now, 'EEEE, MMMM d')}</p>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-tight">
-            {greeting(now)}, {user.name.split(' ')[0]}
+          <h1 className="text-2xl font-bold">
+            {greeting(now)}, {user.name}
           </h1>
-          {data && !data.limited && (
-            <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-              <StatLink to={`/leads?flag=active${scopeParam}`} value={data.summary.active_leads} label="active leads" />
-              <StatLink to="/action-centre?category=awaiting_decision" value={data.summary.pending_applications} label="applications in review" />
-              <StatLink to="/leads?stage_id=7" value={data.summary.loas_pending} label="LOAs to send" />
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">{formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
         </div>
-        {can('dashboard.team_view') && data && !data.limited && (
-          <div role="radiogroup" aria-label="Dashboard scope" className="flex rounded-lg border bg-white p-0.5">
-            {[
-              ['team', 'Team'],
-              ['mine', 'My applicants'],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={view === key}
-                onClick={() => setView(key)}
-                className={cn('rounded-md px-3 py-1 text-sm font-medium', view === key ? 'bg-brand-500 text-white' : 'text-muted-foreground hover:text-foreground')}
-              >
-                {label}
-              </button>
-            ))}
+        {!data?.limited && (
+          <div className="flex items-center gap-2">
+            {can('dashboard.team_view') ? (
+              <NativeSelect aria-label="Dashboard view" value={view} onChange={(e) => setView(e.target.value)} className="h-9 w-56 font-semibold">
+                <option value="team">Team View</option>
+                <option value="mine">My Assigned Applicants</option>
+              </NativeSelect>
+            ) : (
+              <Pill tone="neutral" className="h-9 px-3 text-xs normal-case">
+                My Assigned Applicants
+              </Pill>
+            )}
           </div>
         )}
-      </header>
+      </div>
 
       {isLoading ? (
-        <LoadingBlock rows={6} />
+        <LoadingBlock />
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.limited ? (
         <LimitedDashboard user={user} />
       ) : (
-        <div className="grid gap-5">
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <TodayQueue data={data} view={view} now={now} canManage={can('tasks.manage')} onComplete={setCompleting} />
-            <NeedsAttention items={data.action_items} total={data.action_items_total} programName={programName} now={now} />
+        <div className="grid gap-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <SummaryCard label="Active Leads" value={data.summary.active_leads} icon={Users} to={`/leads?flag=active${view === 'mine' ? '&scope=mine' : ''}`} />
+            <SummaryCard label="Pending Applications" value={data.summary.pending_applications} icon={FileText} to="/action-centre" />
+            <SummaryCard label="Follow-ups Due Today" value={data.summary.follow_ups_due_today} icon={Bell} to={`/tasks?when=today&scope=${view}`} />
+            <SummaryCard label="Overdue Tasks" value={data.summary.overdue_tasks} icon={AlertTriangle} to={`/tasks?when=overdue&scope=${view}`} tone="red" />
+            <SummaryCard label="LOAs Pending" value={data.summary.loas_pending} icon={ClipboardList} to="/leads?stage_id=7" />
           </div>
 
-          <StageFunnel stages={data.pipeline} total={data.total_leads} />
+          <PipelineStrip stages={data.pipeline} total={data.total_leads} />
 
-          <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-2">
             <SectionCard
-              title="Recent leads"
+              title="TODAY'S TASKS"
               actions={
-                <Link to="/leads?sort=created_at&dir=desc" className="text-sm font-medium hover:underline">
-                  View all
+                <Link to={`/tasks?when=today&scope=${view}`} className="text-xs font-semibold text-brand-600 hover:underline">
+                  View all ({data.today_tasks_total})
                 </Link>
               }
-              bodyClassName="px-2 pb-2 pt-1"
             >
-              <ul className="divide-y">
-                {data.new_leads.map((lead) => (
-                  <li key={lead.lead_id}>
-                    <Link to={`/leads/${lead.lead_id}`} className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/60">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{lead.full_name}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {lead.program?.name} · {formatRelative(lead.created_at, now)}
-                        </p>
-                      </div>
-                      <StageBadge stage={lead.stage} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {data.today_tasks.length ? (
+                <ul className="grid gap-2">
+                  {data.today_tasks.map((task) => {
+                    const done = task.status === 'Completed'
+                    return (
+                      <li
+                        key={task.task_id}
+                        className={cn('flex items-center gap-3 rounded-lg border-l-[3px] bg-muted/40 px-3 py-2', done ? 'border-l-transparent' : 'border-l-brand-500 bg-brand-50/50')}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <button type="button" onClick={() => navigate(`/leads/${task.lead_id}/follow-ups`)} className={cn('block truncate text-left text-[13px] font-medium', done && 'text-muted-foreground line-through')}>
+                            {task.subject}
+                            {!task.subject.includes(task.lead.full_name.split(' ')[0]) && ` – ${task.lead.full_name}`}
+                          </button>
+                          <p className="text-[11px] text-muted-foreground">
+                            {task.assignee?.short_name} · Due {formatDate(task.due_at)}
+                          </p>
+                        </div>
+                        <StatusPill status={done ? 'Completed' : task.is_overdue ? 'Overdue' : task.status} />
+                        {!done && can('tasks.manage') && (
+                          <Button size="xs" onClick={() => setCompleting(task)}>
+                            Complete
+                          </Button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <EmptyState title="No tasks due today" />
+              )}
             </SectionCard>
 
             <SectionCard
-              title="Documents to review"
-              description={`${data.pending_documents_total} pending, missing or expired`}
+              title="RECENT LEADS"
               actions={
-                <Link to="/action-centre?category=missing_documents" className="text-sm font-medium hover:underline">
+                <Link to="/leads?sort=created_at&dir=desc" className="text-xs font-semibold text-brand-600 hover:underline">
                   View all
                 </Link>
               }
-              bodyClassName="px-2 pb-2 pt-1"
             >
-              {data.pending_documents.length ? (
+              {data.new_leads.length ? (
                 <ul className="divide-y">
-                  {data.pending_documents.map((d) => (
-                    <li key={d.key}>
-                      <Link to={`/leads/${d.lead_id}/documents`} className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/60">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{d.student_name}</p>
-                          <p className="truncate text-xs text-muted-foreground">{d.document_title ?? d.document_type}</p>
-                        </div>
-                        <StatusPill status={d.status} />
+                  {data.new_leads.map((lead) => (
+                    <li key={lead.lead_id} className="flex items-center gap-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-semibold">{lead.full_name}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {lead.program?.name} · {lead.phone_number} · {lead.is_unassigned ? 'Unassigned' : lead.assignee?.short_name} · {formatRelative(lead.created_at, now)}
+                        </p>
+                      </div>
+                      <StageBadge stage={lead.stage} />
+                      <Link to={`/leads/${lead.lead_id}`} className="text-xs font-semibold text-brand-600 hover:underline">
+                        View
                       </Link>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <EmptyState title="All documents verified" />
-              )}
-            </SectionCard>
-
-            <SectionCard title="Recent activity" className="lg:col-span-2 2xl:col-span-1" bodyClassName="px-4 pb-3 pt-1">
-              {data.recent_activity.length ? (
-                <ol className="grid gap-3">
-                  {data.recent_activity.map((a) => (
-                    <li key={a.activity_id} className="flex gap-3 text-sm">
-                      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', a.activity_type === 'escalated' ? 'bg-brand-500' : 'bg-ink-300')} aria-hidden />
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2">
-                          <Link to={`/leads/${a.lead_id}`} className="font-medium hover:underline">
-                            {a.lead_name}
-                          </Link>{' '}
-                          <span className="text-muted-foreground">{a.summary.charAt(0).toLowerCase() + a.summary.slice(1)}</span>
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {a.performer?.name ?? 'System'} · {formatRelative(a.occurred_at, now)}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <EmptyState title="No recent activity" />
+                <EmptyState title="No new leads" />
               )}
             </SectionCard>
           </div>
+
+          <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <SectionCard
+              title="APPLICANTS REQUIRING ACTION"
+              icon={ClipboardCheck}
+              actions={
+                <Link to="/action-centre" className="text-xs font-semibold text-brand-600 hover:underline">
+                  View all ({data.action_items_total}) ›
+                </Link>
+              }
+              bodyClassName="p-2"
+            >
+              {data.action_items.length ? <ActionItemsTable items={data.action_items} compact /> : <EmptyState title="Nothing needs attention" />}
+            </SectionCard>
+            <div className="grid content-start gap-4">
+              <SectionCard title="PENDING APPLICATIONS" icon={FileClock}>
+                <ul className="grid gap-2">
+                  {data.pending_applications.map((p) => (
+                    <li key={p.status} className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
+                      {p.label}
+                      <span className="text-xl font-bold text-brand-500">{p.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
+              <SectionCard title="PENDING DOCUMENTS" icon={FileSignature} description={`${data.pending_documents_total} need attention`}>
+                {data.pending_documents.length ? (
+                  <ul className="divide-y">
+                    {data.pending_documents.map((d) => (
+                      <li key={d.key} className="flex items-center gap-2 py-2 text-[13px]">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{d.student_name}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{d.document_title ?? d.document_type}</p>
+                        </div>
+                        <StatusPill status={d.status} />
+                        <Link to={`/leads/${d.lead_id}/documents`} className="text-xs font-semibold text-brand-600 hover:underline">
+                          View
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState title="All documents are verified" />
+                )}
+              </SectionCard>
+            </div>
+          </div>
+
+          <SectionCard title="RECENT ACTIVITY" icon={History}>
+            {data.recent_activity.length ? (
+              <ul className="divide-y">
+                {data.recent_activity.map((a) => {
+                  const Icon = ACTIVITY_ICONS[a.activity_type] ?? FileText
+                  return (
+                    <li key={a.activity_id}>
+                      <Link to={`/leads/${a.lead_id}`} className="flex items-center gap-3 py-2.5 text-[13px] hover:text-brand-600">
+                        <Icon className={cn('size-5 shrink-0', a.activity_type === 'escalated' ? 'text-red-600' : 'text-brand-500')} />
+                        <span className="flex-1 font-medium">
+                          {a.lead_name}: {a.summary}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{formatRelative(a.occurred_at, now)}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <EmptyState title="No recent activity" />
+            )}
+          </SectionCard>
         </div>
       )}
 

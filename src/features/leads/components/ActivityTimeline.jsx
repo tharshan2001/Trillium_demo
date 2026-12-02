@@ -41,7 +41,6 @@ function iconFor(activity) {
   if (activity.activity_type === 'communication_logged') {
     if (activity.summary.startsWith('Email')) return Mail
     if (activity.summary.startsWith('WhatsApp')) return MessageSquare
-    if (activity.summary.startsWith('Meeting')) return Users
     return Phone
   }
   return ICONS[activity.activity_type] ?? FileText
@@ -53,29 +52,28 @@ export function ActivityTimeline({ items, compact = false }) {
       {items.map((a, i) => {
         const Icon = iconFor(a)
         const warn = a.activity_type === 'escalated'
-        const note = a.activity_type === 'note_added'
         return (
-          <li key={a.activity_id} className="relative flex gap-3 pb-5 last:pb-0">
-            {i < items.length - 1 && <span className="absolute top-7 bottom-0 left-[13px] w-px bg-border" aria-hidden />}
+          <li key={a.activity_id} className="relative flex gap-3 pb-4 last:pb-0">
+            {i < items.length - 1 && <span className="absolute top-8 bottom-0 left-4 w-px bg-border" aria-hidden />}
             <span
               className={cn(
-                'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-white',
-                warn ? 'border-brand-200 text-brand-600' : 'border-ink-200 text-ink-500',
+                'relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border bg-white',
+                warn ? 'border-red-200 text-red-600' : 'border-brand-100 text-brand-500',
               )}
             >
-              <Icon className="size-3.5" aria-hidden />
+              <Icon className="size-4" />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-medium">{a.summary}</p>
-                <time className="tabular shrink-0 text-xs text-muted-foreground" dateTime={a.occurred_at}>
-                  {formatDate(a.occurred_at, 'MMM d')}, {formatTime(a.occurred_at)}
-                </time>
+                <p className="text-[13px] font-medium">{a.summary}</p>
+                <span className="shrink-0 text-right text-[11px] leading-tight text-muted-foreground">
+                  {formatDate(a.occurred_at)}
+                  <br />
+                  {formatTime(a.occurred_at)}
+                </span>
               </div>
-              {!compact && a.details && (
-                <p className={cn('mt-1 text-sm whitespace-pre-line text-muted-foreground', note && 'rounded-md bg-ink-50 px-3 py-2 text-foreground')}>{a.details}</p>
-              )}
-              <p className="mt-0.5 text-xs text-muted-foreground">{a.performer?.name ?? 'System'}</p>
+              {!compact && a.details && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{a.details}</p>}
+              <p className="text-[11px] text-muted-foreground">{a.performer?.name ?? 'System'}</p>
             </div>
           </li>
         )

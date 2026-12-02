@@ -1,47 +1,31 @@
 import { cn } from '@/lib/utils'
 
-/*
- * Status vocabulary. Pills are small, sentence case and quiet: colour is a hint,
- * the label always carries the meaning. One pill per row is the default.
- */
 const TONES = {
-  neutral: 'bg-ink-50 text-ink-700 ring-ink-200',
-  ink: 'bg-brand-500 text-white ring-ink-900',
-  brand: 'bg-brand-50 text-brand-700 ring-brand-100',
-  blue: 'bg-blue-50 text-blue-800 ring-blue-100',
-  green: 'bg-emerald-50 text-emerald-800 ring-emerald-100',
-  yellow: 'bg-amber-50 text-amber-800 ring-amber-100',
-  orange: 'bg-orange-50 text-orange-800 ring-orange-100',
-  purple: 'bg-violet-50 text-violet-800 ring-violet-100',
-  gray: 'bg-ink-50 text-ink-500 ring-ink-100',
-  red: 'bg-red-50 text-red-800 ring-red-100',
+  neutral: 'border-zinc-300 bg-white text-zinc-700',
+  brand: 'border-brand-200 bg-brand-50 text-brand-700',
+  blue: 'border-blue-200 bg-blue-50 text-blue-700',
+  sky: 'border-sky-200 bg-sky-50 text-sky-700',
+  green: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  yellow: 'border-amber-200 bg-amber-50 text-amber-700',
+  orange: 'border-orange-200 bg-orange-50 text-orange-700',
+  pink: 'border-pink-200 bg-pink-50 text-pink-700',
+  purple: 'border-violet-200 bg-violet-50 text-violet-700',
+  teal: 'border-teal-200 bg-teal-50 text-teal-700',
+  gray: 'border-zinc-200 bg-zinc-100 text-zinc-600',
+  red: 'border-red-200 bg-red-50 text-red-700',
 }
 
-const DOTS = {
-  neutral: 'bg-ink-400',
-  ink: 'bg-white',
-  brand: 'bg-brand-500',
-  blue: 'bg-blue-500',
-  green: 'bg-emerald-500',
-  yellow: 'bg-amber-500',
-  orange: 'bg-orange-500',
-  purple: 'bg-violet-500',
-  gray: 'bg-ink-300',
-  red: 'bg-red-500',
-}
-
-export function Pill({ tone = 'neutral', dot = false, className, children, ...props }) {
+export function Pill({ tone = 'neutral', className, children, ...props }) {
   return (
     <span
       className={cn(
-        'inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
+        'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-[10px] font-semibold tracking-wide whitespace-nowrap uppercase',
         TONES[tone] ?? TONES.neutral,
         className,
       )}
       {...props}
     >
-      {dot && <span className={cn('size-1.5 shrink-0 rounded-full', DOTS[tone] ?? DOTS.neutral)} aria-hidden />}
-      <span className="truncate">{children}</span>
+      {children}
     </span>
   )
 }
@@ -49,10 +33,10 @@ export function Pill({ tone = 'neutral', dot = false, className, children, ...pr
 const STAGE_TONES = {
   NEW_LEAD: 'neutral',
   CONTACT_ATTEMPTED: 'neutral',
-  CONTACTED: 'blue',
+  CONTACTED: 'neutral',
   INTERESTED: 'blue',
-  APPLICATION_STARTED: 'purple',
-  APPLICATION_SUBMITTED: 'purple',
+  APPLICATION_STARTED: 'blue',
+  APPLICATION_SUBMITTED: 'blue',
   ACCEPTED: 'purple',
   DEPOSIT_PAID: 'yellow',
   ENROLLED: 'green',
@@ -62,27 +46,27 @@ const STAGE_TONES = {
   INACTIVE: 'gray',
 }
 
-/** Stage: neutral pill with a coloured dot, so a column of stages stays calm. */
 export function StageBadge({ stage, className }) {
   if (!stage) return null
-  const tone = STAGE_TONES[stage.stage_code]
   return (
-    <span className={cn('inline-flex h-[22px] max-w-full items-center gap-1.5 rounded-md bg-white px-2 text-xs font-medium whitespace-nowrap text-ink-800 ring-1 ring-ink-200 ring-inset', className)}>
-      <span className={cn('size-1.5 shrink-0 rounded-full', DOTS[tone])} aria-hidden />
-      <span className="truncate">{stage.stage_name}</span>
-    </span>
+    <Pill tone={STAGE_TONES[stage.stage_code]} className={className}>
+      {stage.stage_name}
+    </Pill>
   )
 }
 
-/** Lead source is reference data: plain text, not a coloured pill. */
-export function SourceLabel({ source, className }) {
+export function SourceBadge({ source, className }) {
   if (!source) return null
-  return <span className={cn('text-xs text-muted-foreground', className)}>{source.source_name}</span>
+  return (
+    <Pill tone={source.tone} className={cn('font-medium', className)}>
+      {source.source_name}
+    </Pill>
+  )
 }
 
 const STATUS_TONES = {
   New: 'neutral',
-  Assigned: 'neutral',
+  Assigned: 'yellow',
   Pending: 'yellow',
   'In Progress': 'blue',
   Waiting: 'purple',
@@ -106,23 +90,30 @@ const STATUS_TONES = {
   Failed: 'red',
 }
 
-const STATUS_LABELS = { Assigned: 'To do', Valid: 'Verified', 'Additional Docs Required': 'Docs required' }
-
 export function StatusPill({ status, className }) {
   if (!status) return null
   return (
-    <Pill tone={STATUS_TONES[status] ?? 'neutral'} dot className={className}>
-      {STATUS_LABELS[status] ?? status}
+    <Pill tone={STATUS_TONES[status] ?? 'neutral'} className={className}>
+      {status === 'Assigned' ? 'Pending' : status}
     </Pill>
   )
 }
 
-/** Only High and Critical are worth showing; Normal and Low stay silent. */
+const PRIORITY_TONES = { Low: 'gray', Normal: 'neutral', High: 'orange', Critical: 'red' }
+
 export function PriorityBadge({ priority, className }) {
-  if (priority !== 'High' && priority !== 'Critical') return null
+  if (!priority) return null
   return (
-    <Pill tone={priority === 'Critical' ? 'red' : 'orange'} className={className}>
+    <Pill tone={PRIORITY_TONES[priority]} className={className}>
       {priority}
+    </Pill>
+  )
+}
+
+export function FollowUpFlag({ className }) {
+  return (
+    <Pill tone="yellow" className={className}>
+      Follow up required
     </Pill>
   )
 }

@@ -31,13 +31,13 @@ function ReassignForm({ lead, onDone }) {
 
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <div className="flex items-center gap-3 rounded-lg bg-ink-50 p-3">
-        <User className="size-5 text-ink-500" aria-hidden />
+      <div className="flex items-center gap-3 rounded-lg bg-brand-50 p-3">
+        <User className="size-5 text-brand-600" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{lead.full_name}</p>
           <p className="text-xs text-muted-foreground">Lead ID: {lead.lead_number}</p>
         </div>
-        <div className="border-l border-ink-200 pl-3 text-xs">
+        <div className="border-l border-brand-200 pl-3 text-xs">
           <p className="text-muted-foreground">Program Interest</p>
           <p className="font-medium">{lead.program?.name}</p>
         </div>
@@ -88,7 +88,7 @@ export function ReassignDialog({ lead, open, onOpenChange }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="size-5 text-ink-500" aria-hidden /> Reassign lead
+            <UserPlus className="size-5 text-brand-500" /> Reassign Lead
           </DialogTitle>
           <DialogDescription className="sr-only">Assign this lead to another TVI Team member.</DialogDescription>
         </DialogHeader>

@@ -8,9 +8,7 @@ SRS table and column names, so it doubles as a draft contract for the Laravel ba
 
 **Live demo:** https://tharshan2001.github.io/Trillium_demo/
 
-Colours (Trillium red theme), typography, components and layout rules are in [design.md](design.md); product intent is in [PRODUCT.md](PRODUCT.md).
-
-Keyboard: **⌘K** search and commands · **/** page search · **N** new lead · **G D / G T / G L / G P** navigation · **?** shortcut list.
+Colours, typography, components and layout rules are documented in [design.md](design.md).
 
 ## Run it
 

@@ -80,6 +80,3 @@ export const useLogCommunication = (options) =>
   useApiMutation(({ leadId, ...body }) => api.post(`/leads/${leadId}/communications`, body), options)
 
 export const useAddNote = (options) => useApiMutation(({ leadId, ...body }) => api.post(`/leads/${leadId}/notes`, body), options)
-
-export const useStageOptions = (leadId, enabled = true) =>
-  useQuery({ queryKey: ['stage-options', String(leadId)], queryFn: () => api.get(`/leads/${leadId}/stage-options`), enabled: !!leadId && enabled, staleTime: 0 })

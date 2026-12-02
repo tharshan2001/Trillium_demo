@@ -28,7 +28,7 @@ export function CharCounterTextarea({ value = '', maxLength, className, ...props
   return (
     <div className="grid gap-1">
       <Textarea value={value ?? ''} maxLength={maxLength} className={cn('min-h-20 resize-y', className)} {...props} />
-      <span className="text-right text-xs text-muted-foreground">
+      <span className="text-right text-[11px] text-muted-foreground">
         {(value ?? '').length.toLocaleString()} / {maxLength.toLocaleString()}
       </span>
     </div>

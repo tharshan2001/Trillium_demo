@@ -38,7 +38,7 @@ export function ForgotPasswordPage() {
       <Link to="/login" className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" /> Back to sign in
       </Link>
-      <h2 className="text-2xl font-semibold tracking-tight">Reset your password</h2>
+      <h2 className="text-2xl font-bold">Reset your password</h2>
       <p className="mt-1 text-sm text-muted-foreground">Enter your work email and we'll send you a reset link.</p>
       {result ? (
         <div className="mt-6 grid gap-3">
@@ -48,7 +48,7 @@ export function ForgotPasswordPage() {
           {result.demo_reset_link && (
             <p className="text-xs text-muted-foreground">
               Demo: email is not sent from the mock.{' '}
-              <Link className="font-medium text-foreground underline" to={result.demo_reset_link}>
+              <Link className="font-semibold text-brand-600 underline" to={result.demo_reset_link}>
                 Open the reset link
               </Link>
             </p>
@@ -102,7 +102,7 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout>
-      <h2 className="text-2xl font-semibold tracking-tight">Choose a new password</h2>
+      <h2 className="text-2xl font-bold">Choose a new password</h2>
       <p className="mt-1 text-sm text-muted-foreground">At least 8 characters, with an uppercase letter and a number.</p>
       {!token ? (
         <p className="mt-6 text-sm text-brand-700">This reset link is missing its token. Request a new link.</p>
@@ -126,7 +126,7 @@ export function ResetPasswordPage() {
           </Button>
         </form>
       )}
-      <Link to="/login" className="mt-4 block text-center text-sm font-medium text-foreground underline">
+      <Link to="/login" className="mt-4 block text-center text-xs font-semibold text-brand-600 underline">
         Back to sign in
       </Link>
     </AuthLayout>

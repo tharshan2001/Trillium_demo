@@ -6,13 +6,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { CharCounterTextarea, Field, NativeSelect } from '@/components/common/form'
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '@/lib/format'
-import { api } from '@/lib/api-client'
-import { queryClient, useLookups } from '@/lib/query'
+import { useLookups } from '@/lib/query'
 import { useCancelTask, useCompleteTask, useEscalateTask, useRescheduleTask } from '../api'
-import { DateTimePicker } from '@/components/common/DatePicker'
 
 const COPY = {
-  complete: { title: 'Complete follow-up', button: 'Mark complete', success: 'Follow-up completed' },
+  complete: { title: 'Complete follow-up', button: 'Mark Complete', success: 'Follow-up completed' },
   reschedule: { title: 'Reschedule follow-up', button: 'Reschedule', success: 'Follow-up rescheduled' },
   cancel: { title: 'Cancel follow-up', button: 'Cancel follow-up', success: 'Follow-up cancelled' },
   escalate: { title: 'Escalate to Team Manager', button: 'Escalate', success: 'Escalated to the Team Manager' },
@@ -23,21 +21,8 @@ function ActionForm({ task, mode, onDone, onPromptNextAction }) {
   const [form, setForm] = useState({ outcome: '', other: '', notes: '', due_at: toDateTimeInput(task.due_at), reason: '' })
   const [errors, setErrors] = useState({})
   const handlers = {
-    success: mode === 'complete' ? undefined : COPY[mode].success,
+    success: COPY[mode].success,
     onSuccess: (data) => {
-      if (mode === 'complete') {
-        toast.success('Follow-up completed', {
-          description: task.subject,
-          action: {
-            label: 'Undo',
-            onClick: async () => {
-              await api.post(`/tasks/${task.task_id}/reopen`)
-              await queryClient.invalidateQueries()
-              toast('Follow-up reopened')
-            },
-          },
-        })
-      }
       onDone()
       if (mode === 'complete' && data.prompt_next_action) onPromptNextAction?.(data.lead_id)
     },
@@ -97,7 +82,7 @@ function ActionForm({ task, mode, onDone, onPromptNextAction }) {
       )}
       {mode === 'reschedule' && (
         <Field label="New due date" htmlFor="due_at" required error={errors.due_at} help="The original deadline is kept in the history.">
-          <DateTimePicker id="due_at" value={form.due_at} onChange={(v) => setForm((f) => ({ ...f, due_at: v }))} invalid={!!errors.due_at} />
+          <Input id="due_at" type="datetime-local" value={form.due_at} onChange={set('due_at')} aria-invalid={!!errors.due_at} />
         </Field>
       )}
       {mode !== 'complete' && (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
+import { BarChart3, CalendarDays, Eye, EyeOff, Handshake, Loader2, Lock, Mail, Users } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,13 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required.'),
 })
 
+const FEATURES = [
+  { icon: Users, label: ['Lead &', 'Admissions'] },
+  { icon: CalendarDays, label: ['Scheduling', '& Calendar'] },
+  { icon: Handshake, label: ['Partners &', 'Placements'] },
+  { icon: BarChart3, label: ['Reporting', '& Insights'] },
+]
+
 const DEMO_ACCOUNTS = [
   ['sarah.kim@tvi.ca', 'Team Member'],
   ['michelle.tran@tvi.ca', 'Team Manager'],
@@ -25,20 +32,30 @@ const DEMO_ACCOUNTS = [
 
 export function AuthLayout({ children }) {
   return (
-    <div data-surface="dark" className="relative flex min-h-dvh items-center overflow-hidden bg-[radial-gradient(120%_120%_at_70%_20%,#a8454b_0%,#9a3c43_40%,#7f2a33_100%)] px-6 py-10">
-      <div className="relative mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
+    <div className="flex min-h-dvh items-center bg-[radial-gradient(120%_120%_at_70%_20%,#a8454b_0%,#9a3c43_40%,#7f2a33_100%)] px-6 py-10">
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
         <div className="text-white">
           <Logo inverted subtitle="TVI Team Portal" />
-          <h1 className="mt-10 max-w-md text-4xl leading-[1.1] font-semibold tracking-tight">
-            Every lead, every follow-up, one place.
-          </h1>
-          <p className="mt-4 max-w-md text-base text-white/85">
-            Admissions, follow-ups and documents for the Trillium Vocational Institute team, from first inquiry to the first day of class.
+          <h1 className="mt-8 max-w-lg text-3xl leading-tight font-bold">Manage Admissions, Students, Partners and Placements</h1>
+          <p className="mt-3 max-w-lg text-sm text-white/80">
+            A unified portal for the TVI team to track leads, manage admissions, coordinate schedules, and drive student success.
           </p>
+          <ul className="mt-8 hidden max-w-lg grid-cols-4 divide-x divide-white/20 sm:grid">
+            {FEATURES.map(({ icon: Icon, label }) => (
+              <li key={label[0]} className="flex flex-col items-center gap-2 px-2 text-center text-xs text-white/90">
+                <span className="flex size-11 items-center justify-center rounded-xl bg-white/15">
+                  <Icon className="size-5" />
+                </span>
+                <span>
+                  {label[0]}
+                  <br />
+                  {label[1]}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="w-full max-w-md justify-self-center rounded-2xl bg-white p-8 text-foreground shadow-2xl lg:justify-self-end" data-surface="light">
-          {children}
-        </div>
+        <div className="w-full max-w-md justify-self-center rounded-2xl bg-white p-7 shadow-2xl lg:justify-self-end">{children}</div>
       </div>
     </div>
   )
@@ -72,11 +89,11 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
+      <h2 className="text-2xl font-bold">Welcome back</h2>
       <p className="mt-1 text-sm text-muted-foreground">Sign in to your TVI Team Portal</p>
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         {formError && (
-          <div role="alert" className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800">
+          <div role="alert" className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-700">
             {formError}
           </div>
         )}
@@ -108,9 +125,9 @@ export function LoginPage() {
           </div>
         </Field>
         <Button type="submit" className="h-10 bg-brand-700 text-sm hover:bg-brand-800" disabled={isSubmitting}>
-          {isSubmitting && <Loader2 className="animate-spin" />} Sign in
+          {isSubmitting && <Loader2 className="animate-spin" />} Sign In
         </Button>
-        <Link to="/forgot-password" className="text-center text-sm font-medium text-foreground underline underline-offset-2">
+        <Link to="/forgot-password" className="text-center text-xs font-semibold text-brand-600 underline underline-offset-2">
           Forgot your password?
         </Link>
       </form>
@@ -122,7 +139,7 @@ export function LoginPage() {
             <li key={email}>
               <button
                 type="button"
-                className="rounded-sm text-left hover:text-foreground hover:underline"
+                className="hover:text-brand-600"
                 onClick={() => {
                   setValue('email', email)
                   setValue('password', 'Trillium@2026')
