@@ -6,6 +6,8 @@ It covers **SRS v0.1.0, §3.1 – §3.3.8** and follows the client UI mocks embe
 All data comes from a mock REST API (MSW) that runs in the browser, so no backend is needed. The mock API uses the
 SRS table and column names, so it doubles as a draft contract for the Laravel backend.
 
+**Live demo:** https://tharshan2001.github.io/Trillium_demo/
+
 Colours, typography, components and layout rules are documented in [design.md](design.md).
 
 ## Run it
@@ -102,6 +104,16 @@ src/
 ```
 
 `src/lib/permissions.js` is the single role → permission map, and both the UI and the mock API use it.
+
+## Deployment (GitHub Pages)
+
+Every push to `main` builds and publishes the site with `.github/workflows/deploy-pages.yml`.
+The repository's **Settings → Pages → Source** must be set to **GitHub Actions**.
+
+- The site is served under `/<repo-name>/`. The workflow sets `BASE_PATH` for the build. To check it locally, run
+  `npm run build:pages`, then `BASE_PATH=/Trillium_demo/ npx vite preview` and open `/Trillium_demo/`.
+- `dist/404.html` is a copy of `index.html`, so deep links and page refreshes work on Pages.
+- The mock API runs in each visitor's browser, so data is per visitor. **Demo → Reset demo data** restores it.
 
 ## Switching to the Laravel API
 

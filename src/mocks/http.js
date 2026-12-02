@@ -3,7 +3,7 @@ import { can } from '@/lib/permissions'
 import { getDb, persist } from './db'
 import { runReminders } from './reminder-engine'
 
-export const API = '/api'
+export const API = `${import.meta.env.BASE_URL}api`
 
 export const json = (data, status = 200) => HttpResponse.json(data, { status })
 
