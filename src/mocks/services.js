@@ -207,6 +207,7 @@ export function validateLeadInput(data) {
     preferred_contact_method: 'Preferred contact method',
     program_id: 'Program interest',
     lead_source_id: 'Lead source',
+    preferred_start_date: 'Preferred start date',
     consent_status: 'Consent status',
     residential_status: 'Residential status',
   }

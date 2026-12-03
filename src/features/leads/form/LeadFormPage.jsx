@@ -33,7 +33,7 @@ const schema = z.object({
   preferred_contact_method: z.string().min(1, 'Select the preferred contact method.'),
   program_id: z.string().min(1, 'Select a program.'),
   lead_source_id: z.string().min(1, 'Select the lead source.'),
-  preferred_start_date: z.string().optional(),
+  preferred_start_date: z.string().min(1, 'Select the preferred start date.'),
   assigned_to: z.string().optional(),
   residential_status: z.string().min(1, 'Select the residential status.'),
   consent_status: z.string().min(1, 'Select the consent status.'),
@@ -224,8 +224,8 @@ function LeadForm({ lead }) {
                   ))}
                 </NativeSelect>
               </Field>
-              <Field label="Preferred Start Date" htmlFor="preferred_start_date">
-                <Input id="preferred_start_date" type="date" {...register('preferred_start_date')} />
+              <Field label="Preferred Start Date" htmlFor="preferred_start_date" required error={errors.preferred_start_date?.message}>
+                <Input id="preferred_start_date" type="date" aria-invalid={!!errors.preferred_start_date} {...register('preferred_start_date')} />
               </Field>
               <Field label="Priority" htmlFor="priority" required>
                 <NativeSelect id="priority" {...register('priority')}>

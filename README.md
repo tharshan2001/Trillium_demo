@@ -34,8 +34,8 @@ Password for every account: `Trillium@2026`
 | Placement Coordinator | maria.santos@tvi.ca |
 
 Counsellors see only their assigned leads. The Team Manager sees the whole team and is the only role that can assign or
-reassign leads. LMS Manager and Placement Coordinator can sign in, but their modules are outside this release, so lead
-pages return *access denied*.
+reassign leads. The Management Operator, LMS Manager and Placement Coordinator each get their own dashboard. The
+LMS Manager and Placement Coordinator have no access to lead pages, so those return *access denied*.
 
 ### Demo tools (top bar → **Demo**)
 
@@ -53,7 +53,10 @@ Finance confirming the deposit, and the contract being signed. Use them to unloc
 | SRS | Screen / behaviour |
 |---|---|
 | §3.1 | Login, logout, forgot/reset password, role-based access in the UI and enforced by the API |
-| §3.2 | Dashboard: summary cards, 13-stage pipeline strip, Today's Tasks, Recent Leads, Applicants Requiring Action (+ full Action Centre), Pending Applications, Pending Documents, Recent Activity, My/Team views |
+| §3.2.1 | TVI Team dashboard: summary cards, 13-stage pipeline strip, Today's Tasks, Recent Leads, Applicants Requiring Action (+ full Action Centre), Pending Applications, Pending Documents, Recent Activity, My/Team views |
+| §3.2.2 | Management Operator executive dashboard: global filters (apply, clear, refresh, CSV export, saved view), Today's Action Centre (assign, note, contact, escalate, complete; other managers' items view-only), recruitment/student/finance/cohort KPIs against targets and the previous period, recruitment funnel, cash collection trend and receivables, quick navigation with alert counts, News & Intelligence placeholder |
+| §3.2.3 | LMS Manager dashboard: summary cards, Today's Sessions with session details, At-Risk Learners, Recent Activity |
+| §3.2.4 | Placement Coordinator dashboard: summary cards, Active Placement Queue with student details, Document Deadlines with urgency, Facility Availability Summary |
 | §3.3.1 | Add Lead (validation, duplicate check, auto-assignment to the Team Manager) and lead capture API (API key, validation, idempotency) |
 | §3.3.2 | Lead list with search, filters, sorting, pagination, view/edit/reassign actions |
 | §3.3.3 | Lead workspace (Overview) and Edit Lead with field-level update history |
@@ -83,7 +86,8 @@ Other assumptions:
 - An "unassigned" lead is one still assigned to the Team Manager.
 - The escalation recipient is the Management Operator.
 - Lost reasons come from the proposal.
-- WhatsApp and Phone are added as lead sources.
+- Lead sources and residential statuses follow the Lead Details table in the SRS. The SRS's separate Lead Sources table still lists only 10 sources, so the client needs to confirm which list is right.
+- Recruitment KPIs and the funnel on the Operator dashboard come from the lead data. Student, finance, cohort, LMS and placement figures are sample data, because those modules are outside this mock.
 - Business hours are 9:00–17:00, Mon–Fri, America/Toronto, with Ontario statutory holidays.
 - Manager and operator reminder alerts are batched (one notification per alert type per run) so the inbox stays readable. Counsellors get one notification per task.
 

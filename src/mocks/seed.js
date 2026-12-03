@@ -13,6 +13,7 @@ import {
   TIME_ZONE,
 } from '@/lib/constants'
 
+import { buildRoleData } from './role-data'
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 
@@ -47,16 +48,16 @@ const COUNSELLORS = [1, 2, 3, 4]
 
 /** Leads that appear in the client's UI mocks, kept so screens look familiar. */
 const FEATURED = [
-  { first: 'Aanya', last: 'Sharma', program: 1, source: 1, stage: 'NEW_LEAD', assignee: 2, phone: '+1 416 555 1001', days: 1, residential: 'Domestic' },
-  { first: 'Liam', last: "O'Connor", program: 5, source: 5, stage: 'APPLICATION_STARTED', assignee: 3, phone: '+1 647 555 1002', days: 9 },
-  { first: 'Mei', last: 'Tanaka', program: 4, source: 3, stage: 'CONTACTED', assignee: 2, phone: '+1 416 555 1003', days: 6, overdue: true, residential: 'International' },
-  { first: 'Carlos', last: 'Rivera', program: 6, source: 9, stage: 'INTERESTED', assignee: 1, phone: '+1 905 555 1004', days: 5, dueToday: true },
-  { first: 'Fatima', last: 'Hassan', program: 7, source: 4, stage: 'CONTACTED', assignee: 3, phone: '+1 416 555 1005', days: 7 },
-  { first: 'James', last: 'Wilson', program: 8, source: 12, stage: 'APPLICATION_SUBMITTED', assignee: 1, phone: '+1 647 555 1006', days: 12, dueToday: true },
-  { first: 'Yuki', last: 'Nakamura', program: 9, source: 8, stage: 'ENROLLED', assignee: 2, phone: '+1 416 555 1007', days: 40 },
-  { first: 'Emily', last: 'Carter', program: 2, source: 1, stage: 'ACCEPTED', assignee: 1, phone: '+1 437 555 1008', days: 18, dueToday: true },
-  { first: 'Isabella', last: 'Cruz', program: 1, source: 5, stage: 'DEPOSIT_PAID', assignee: 1, phone: '+1 905 555 1009', days: 22 },
-  { first: 'Noah', last: 'Patel', program: 5, source: 6, stage: 'NEW_LEAD', assignee: MANAGER_ID, phone: '+1 647 555 1010', days: 0.1 },
+  { first: 'Aanya', last: 'Sharma', program: 1, source: 10, stage: 'NEW_LEAD', assignee: 2, phone: '+1 416 555 1001', days: 1, residential: 'Citizen' },
+  { first: 'Liam', last: "O'Connor", program: 5, source: 14, stage: 'APPLICATION_STARTED', assignee: 3, phone: '+1 647 555 1002', days: 9 },
+  { first: 'Mei', last: 'Tanaka', program: 4, source: 13, stage: 'CONTACTED', assignee: 2, phone: '+1 416 555 1003', days: 6, overdue: true, residential: 'International Student' },
+  { first: 'Carlos', last: 'Rivera', program: 6, source: 18, stage: 'INTERESTED', assignee: 1, phone: '+1 905 555 1004', days: 5, dueToday: true },
+  { first: 'Fatima', last: 'Hassan', program: 7, source: 11, stage: 'CONTACTED', assignee: 3, phone: '+1 416 555 1005', days: 7 },
+  { first: 'James', last: 'Wilson', program: 8, source: 1, stage: 'APPLICATION_SUBMITTED', assignee: 1, phone: '+1 647 555 1006', days: 12, dueToday: true },
+  { first: 'Yuki', last: 'Nakamura', program: 9, source: 17, stage: 'ENROLLED', assignee: 2, phone: '+1 416 555 1007', days: 40 },
+  { first: 'Emily', last: 'Carter', program: 2, source: 10, stage: 'ACCEPTED', assignee: 1, phone: '+1 437 555 1008', days: 18, dueToday: true },
+  { first: 'Isabella', last: 'Cruz', program: 1, source: 14, stage: 'DEPOSIT_PAID', assignee: 1, phone: '+1 905 555 1009', days: 22 },
+  { first: 'Noah', last: 'Patel', program: 5, source: 15, stage: 'NEW_LEAD', assignee: MANAGER_ID, phone: '+1 647 555 1010', days: 0.1 },
 ]
 
 const RANDOM_STAGE_WEIGHTS = [
@@ -243,7 +244,8 @@ export function buildSeed(version) {
       assigned_to: MANAGER_ID,
       consent_status: faker.helpers.weightedArrayElement([{ weight: 8, value: 'Consented' }, { weight: 2, value: 'Not Recorded' }]),
       residential_status: spec.residential ?? faker.helpers.weightedArrayElement([
-        { weight: 6, value: 'Domestic' }, { weight: 2, value: 'Permanent Resident' }, { weight: 2, value: 'International' },
+        { weight: 6, value: 'Citizen' }, { weight: 2, value: 'Permanent Resident' }, { weight: 2, value: 'International Student' },
+        { weight: 1, value: 'Work Permit Holder' }, { weight: 1, value: 'Refugee Claimant' },
       ]),
       priority: faker.helpers.weightedArrayElement([{ weight: 2, value: 'Low' }, { weight: 6, value: 'Normal' }, { weight: 2, value: 'High' }]),
       last_contact_at: null,
@@ -379,7 +381,7 @@ export function buildSeed(version) {
               : 'Submitted'
           application.submitted_at = iso(at)
           doc(lead, 'Application_Form.pdf', 'Application', 'application/pdf', at, by, 'Pending')
-          if (lead.residential_status === 'International') {
+          if (lead.residential_status === 'International Student') {
             doc(lead, 'English_Test_Result.pdf', 'Language Proof', 'application/pdf', at + HOUR, by, 'Pending', { expiry_date: '2027-03-01' })
           }
           break
@@ -502,7 +504,7 @@ export function buildSeed(version) {
       first,
       last,
       program: faker.helpers.arrayElement(PROGRAMS).program_id,
-      source: faker.helpers.weightedArrayElement(LEAD_SOURCES.map((s) => ({ value: s.source_id, weight: [1, 3, 5, 9].includes(s.source_id) ? 4 : 1 }))),
+      source: faker.helpers.weightedArrayElement(LEAD_SOURCES.map((s) => ({ value: s.source_id, weight: [10, 12, 13, 14, 18].includes(s.source_id) ? 4 : 1 }))),
       stage,
       assignee: unassigned ? MANAGER_ID : faker.helpers.weightedArrayElement(COUNSELLORS.map((id) => ({ value: id, weight: id === 1 ? 3 : 2 }))),
       phone: `+1 ${faker.helpers.arrayElement(AREA_CODES)} 555 ${faker.string.numeric(4)}`,
@@ -531,5 +533,6 @@ export function buildSeed(version) {
   notify(MANAGER_ID, 'New lead received', 'Noah Patel was captured from a community partner.', `/leads/${lead('Noah').lead_id}`, 2)
   notify(2, 'Follow-up overdue', 'Mei Tanaka follow-up is overdue.', `/leads/${lead('Mei').lead_id}/follow-ups`, 20)
 
+  Object.assign(db, buildRoleData(base))
   return db
 }

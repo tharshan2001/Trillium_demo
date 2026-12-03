@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   CloudUpload,
-  Construction,
   FileClock,
   FileSignature,
   FileText,
@@ -26,11 +25,13 @@ import { EmptyState, ErrorBlock, LoadingBlock, SectionCard } from '@/components/
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TaskActionDialog } from '@/features/leads/followups/TaskActionDialog'
 import { api } from '@/lib/api-client'
-import { ROLE_LABELS } from '@/lib/constants'
 import { formatDate, formatRelative, greeting } from '@/lib/format'
 import { useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { ActionItemsTable } from './ActionItemsTable'
+import { LmsDashboard } from './LmsDashboard'
+import { OperatorDashboard } from './OperatorDashboard'
+import { PlacementDashboard } from './PlacementDashboard'
 
 function SummaryCard({ label, value, icon: Icon, to, tone }) {
   return (
@@ -99,24 +100,17 @@ const ACTIVITY_ICONS = {
   assigned: UserPlus,
 }
 
-function LimitedDashboard({ user }) {
-  return (
-    <SectionCard>
-      <EmptyState
-        icon={Construction}
-        title={`${ROLE_LABELS[user.role]} workspace is coming in a later release`}
-        description={
-          user.role === 'LMS_MANAGER'
-            ? 'Courses, trainers, sessions and assessments (SRS §3.4.4 onwards) are not part of this mock. Lead management is limited to TVI Team roles.'
-            : 'Placements, facilities and the placement schedule are not part of this mock. Lead management is limited to TVI Team roles.'
-        }
-        className="py-16"
-      />
-    </SectionCard>
-  )
+/** Each role gets its own dashboard (SRS §3.2.1 – §3.2.4). */
+export function DashboardPage() {
+  const { user } = useAuth()
+  if (user.role === 'MANAGEMENT_OPERATOR') return <OperatorDashboard />
+  if (user.role === 'LMS_MANAGER') return <LmsDashboard />
+  if (user.role === 'PLACEMENT_COORDINATOR') return <PlacementDashboard />
+  return <TeamDashboard />
 }
 
-export function DashboardPage() {
+/** SRS §3.2.1 – TVI Team dashboard. */
+function TeamDashboard() {
   const { user, can } = useAuth()
   const navigate = useNavigate()
   const { now } = useClock()
@@ -136,7 +130,7 @@ export function DashboardPage() {
           </h1>
           <p className="text-sm text-muted-foreground">{formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
         </div>
-        {!data?.limited && (
+        {data && (
           <div className="flex items-center gap-2">
             {can('dashboard.team_view') ? (
               <NativeSelect aria-label="Dashboard view" value={view} onChange={(e) => setView(e.target.value)} className="h-9 w-56 font-semibold">
@@ -156,8 +150,6 @@ export function DashboardPage() {
         <LoadingBlock />
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
-      ) : data.limited ? (
-        <LimitedDashboard user={user} />
       ) : (
         <div className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

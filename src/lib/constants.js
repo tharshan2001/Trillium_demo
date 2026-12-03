@@ -64,19 +64,26 @@ export const ACTIVE_STAGE_CODES = [
 ]
 
 export const LEAD_SOURCES = [
-  { source_id: 1, source_name: 'Website', tone: 'blue' },
-  { source_id: 2, source_name: 'Google', tone: 'blue' },
-  { source_id: 3, source_name: 'Social Media', tone: 'pink' },
-  { source_id: 4, source_name: 'Email Campaign', tone: 'sky' },
-  { source_id: 5, source_name: 'Referral', tone: 'green' },
-  { source_id: 6, source_name: 'Community Partner', tone: 'purple' },
-  { source_id: 7, source_name: 'Recruitment Event', tone: 'orange' },
-  { source_id: 8, source_name: 'Education Agent', tone: 'purple' },
-  { source_id: 9, source_name: 'Walk-in', tone: 'yellow' },
-  { source_id: 10, source_name: 'Returning Student', tone: 'teal' },
-  { source_id: 11, source_name: 'WhatsApp', tone: 'green' },
-  { source_id: 12, source_name: 'Phone', tone: 'gray' },
-  { source_id: 13, source_name: 'Other', tone: 'gray' },
+  { source_id: 1, source_name: 'Cold Call', tone: 'gray' },
+  { source_id: 2, source_name: 'Existing Customer', tone: 'teal' },
+  { source_id: 3, source_name: 'Self Generated', tone: 'neutral' },
+  { source_id: 4, source_name: 'Employee', tone: 'sky' },
+  { source_id: 5, source_name: 'Partner', tone: 'purple' },
+  { source_id: 6, source_name: 'Public Relations', tone: 'pink' },
+  { source_id: 7, source_name: 'Direct Mail', tone: 'sky' },
+  { source_id: 8, source_name: 'Conference', tone: 'orange' },
+  { source_id: 9, source_name: 'Trade Show', tone: 'orange' },
+  { source_id: 10, source_name: 'Website', tone: 'blue' },
+  { source_id: 11, source_name: 'Word of Mouth', tone: 'green' },
+  { source_id: 12, source_name: 'Google', tone: 'blue' },
+  { source_id: 13, source_name: 'Social Media', tone: 'pink' },
+  { source_id: 14, source_name: 'Referral', tone: 'green' },
+  { source_id: 15, source_name: 'Community Partner', tone: 'purple' },
+  { source_id: 16, source_name: 'Recruitment Event', tone: 'orange' },
+  { source_id: 17, source_name: 'Education Agent', tone: 'purple' },
+  { source_id: 18, source_name: 'Walk-in', tone: 'yellow' },
+  { source_id: 19, source_name: 'Returning Student', tone: 'teal' },
+  { source_id: 20, source_name: 'Other', tone: 'gray' },
 ]
 
 export const PROGRAMS = [
@@ -104,7 +111,14 @@ export const APPLICATION_TYPES = ['New Application', 'Re-admission', 'Transfer']
 
 export const CONTACT_METHODS = ['Email', 'Phone', 'WhatsApp', 'SMS']
 export const CONSENT_STATUSES = ['Consented', 'Not Recorded', 'Declined', 'Withdrawn']
-export const RESIDENTIAL_STATUSES = ['Domestic', 'Permanent Resident', 'International', 'Protected Person']
+export const RESIDENTIAL_STATUSES = [
+  'Citizen',
+  'Permanent Resident',
+  'Refugee Claimant',
+  'Work Permit Holder',
+  'International Student',
+  'Other',
+]
 export const PRIORITIES = ['Low', 'Normal', 'High', 'Critical']
 
 export const TASK_STATUSES = ['New', 'Assigned', 'In Progress', 'Waiting', 'Completed', 'Cancelled']

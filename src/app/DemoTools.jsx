@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api-client'
+import { INTAKES } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { useApiMutation, useClock } from '@/lib/query'
 
@@ -56,8 +57,9 @@ export function DemoTools() {
       phone_number: `+1 416 555 ${faker.string.numeric(4)}`,
       preferred_contact_method: 'Email',
       program_id: faker.number.int({ min: 1, max: 9 }),
-      lead_source_id: 1,
-      residential_status: 'Domestic',
+      lead_source_id: 10,
+      preferred_start_date: faker.helpers.arrayElement(INTAKES).start_date,
+      residential_status: faker.helpers.arrayElement(['Citizen', 'Permanent Resident', 'International Student']),
       consent_status: 'Consented',
       notes: 'Submitted through the TVI website inquiry form.',
     }
