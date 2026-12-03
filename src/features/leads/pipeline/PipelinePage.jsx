@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
-import { ArrowRight, BellRing, ChevronRight, CircleX, FileText, GraduationCap, History, LayoutGrid, List, Search, Users } from 'lucide-react'
+import { ArrowRight, BellRing, ChevronDown, ChevronRight, CircleX, FileText, GraduationCap, History, LayoutGrid, List, Search, Tag, User, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pill, SourceBadge, StageBadge } from '@/components/common/badges'
-import { NativeSelect } from '@/components/common/form'
 import { EmptyState, ErrorBlock, KpiCard, LoadingBlock, PageHeader, Pager, SectionCard, UserAvatar } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatDateTime } from '@/lib/format'
@@ -137,9 +136,27 @@ function RecentStageChanges() {
   )
 }
 
+/** A pipeline filter in the client design: icon, field name and the selected value. */
+function FilterSelect({ icon: Icon, label, value, onChange, children }) {
+  return (
+    <div className="relative h-12 min-w-40 rounded-xl border bg-card shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-44">
+      <Icon className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2" />
+      <span aria-hidden className="pointer-events-none absolute top-1.5 left-10 text-[11px] font-semibold">
+        {label}
+      </span>
+      <select aria-label={label} value={value} onChange={onChange} className="size-full cursor-pointer appearance-none truncate rounded-xl bg-transparent pt-4 pr-8 pl-10 text-xs text-muted-foreground outline-none">
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
+    </div>
+  )
+}
+
 export function PipelinePage() {
-  const { can } = useAuth()
+  const { user, can } = useAuth()
   const { data: lookups } = useLookups()
+  // Counsellors only see their own leads, so they can only filter by themselves.
+  const staffOptions = (lookups?.staff ?? []).filter((s) => can('leads.view_all') || s.user_id === user.user_id)
   const [view, setView] = useState('kanban')
   const [search, setSearch] = useState('')
   const debounced = useDebounced(search)
@@ -157,43 +174,41 @@ export function PipelinePage() {
     <>
       <PageHeader title="Lead Pipeline Management" description="Track and manage prospect progression across recruitment stages." />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-xs">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads (name, email, phone, program…)" className="pl-8" aria-label="Search leads" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads (name, email, phone, program…)" className="h-12 rounded-xl bg-card pl-10 shadow-xs" aria-label="Search leads" />
         </div>
-        <NativeSelect aria-label="Program" className="w-48" value={filters.program_id} onChange={setFilter('program_id')}>
+        <FilterSelect icon={GraduationCap} label="Program" value={filters.program_id} onChange={setFilter('program_id')}>
           <option value="">All Programs</option>
           {lookups?.programs.map((p) => (
             <option key={p.program_id} value={p.program_id}>
               {p.name}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Lead source" className="w-40" value={filters.lead_source_id} onChange={setFilter('lead_source_id')}>
+        </FilterSelect>
+        <FilterSelect icon={Tag} label="Lead Source" value={filters.lead_source_id} onChange={setFilter('lead_source_id')}>
           <option value="">All Sources</option>
           {lookups?.lead_sources.map((s) => (
             <option key={s.source_id} value={s.source_id}>
               {s.source_name}
             </option>
           ))}
-        </NativeSelect>
-        {can('leads.view_all') && (
-          <NativeSelect aria-label="Assigned staff" className="w-40" value={filters.assigned_to} onChange={setFilter('assigned_to')}>
-            <option value="">All Staff</option>
-            {lookups?.staff.map((s) => (
-              <option key={s.user_id} value={s.user_id}>
-                {s.name}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        <div className="ml-auto flex rounded-lg border p-0.5">
+        </FilterSelect>
+        <FilterSelect icon={User} label="Assigned Staff" value={filters.assigned_to} onChange={setFilter('assigned_to')}>
+          <option value="">All Staff</option>
+          {staffOptions.map((s) => (
+            <option key={s.user_id} value={s.user_id}>
+              {s.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <div className="ml-auto flex h-12 items-center rounded-xl border bg-card p-1 shadow-xs">
           {[
             ['kanban', 'Kanban', LayoutGrid],
             ['list', 'List', List],
           ].map(([key, label, Icon]) => (
-            <Button key={key} size="sm" variant={view === key ? 'default' : 'ghost'} onClick={() => setView(key)} aria-pressed={view === key}>
+            <Button key={key} className="h-10 px-3" variant={view === key ? 'default' : 'ghost'} onClick={() => setView(key)} aria-pressed={view === key}>
               <Icon /> {label}
             </Button>
           ))}
