@@ -3,11 +3,12 @@ import { Link, Navigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { NAV_ITEMS } from './nav'
+import { navFor } from './nav'
 
 export function ComingSoon() {
   const { slug } = useParams()
-  const item = NAV_ITEMS.find((i) => i.to === `/soon/${slug}`)
+  const { user } = useAuth()
+  const item = navFor(user?.role).find((i) => i.to === `/soon/${slug}`)
   return (
     <div className="rounded-xl border bg-card">
       <EmptyState

@@ -1,18 +1,27 @@
 import {
+  Award,
+  BarChart3,
   BookOpen,
   Building2,
   CalendarDays,
+  CircleDollarSign,
+  Database,
   ClipboardList,
   FileSignature,
   FolderOpen,
+  GitCompareArrows,
   GraduationCap,
   Image,
   Inbox,
   LayoutGrid,
   ListChecks,
+  MapPin,
   MessageSquare,
   Percent,
+  Presentation,
+  Settings,
   Share2,
+  ShieldCheck,
   Target,
   TrendingUp,
   User,
@@ -44,3 +53,49 @@ export const NAV_ITEMS = [
   { label: 'My Referrals', to: '/soon/referrals', icon: Share2, soon: true },
   { label: 'My Profile', to: '/soon/profile', icon: User, soon: true },
 ]
+
+const dashboard = { label: 'Dashboard', to: '/dashboard', icon: LayoutGrid }
+const soon = (label, slug, icon) => ({ label, to: `/soon/${slug}`, icon, soon: true })
+
+/** Roles with their own sidebar, as drawn in the client UI mocks for each of them. */
+const ROLE_NAV = {
+  MANAGEMENT_OPERATOR: [
+    dashboard,
+    { label: 'Admissions', to: '/leads', icon: UserPlus },
+    soon('Students & Cohorts', 'students', GraduationCap),
+    soon('Finance & Payments', 'finance', CircleDollarSign),
+    soon('Placements', 'placements', MapPin),
+    soon('Tasks and Calendar', 'tasks-calendar', ListChecks),
+    soon('Reports & Compliance', 'reports', ClipboardList),
+  ],
+  LMS_MANAGER: [
+    dashboard,
+    soon('Learners', 'learners', UserPlus),
+    soon('Courses', 'courses', BookOpen),
+    soon('Trainers', 'trainers', Presentation),
+    soon('Schedule', 'schedule', CalendarDays),
+    soon('Assessments', 'assessments', ClipboardList),
+    soon('Progress', 'progress', TrendingUp),
+    soon('Compliance', 'compliance', ShieldCheck),
+    soon('Communications', 'communications', MessageSquare),
+    soon('Reports', 'reports', BarChart3),
+    soon('Administration', 'administration', Settings),
+  ],
+  PLACEMENT_COORDINATOR: [
+    dashboard,
+    soon('Students', 'students', UserPlus),
+    soon('LTC & RH Database', 'ltc-rh', Database),
+    soon('Location & Map', 'location-map', MapPin),
+    soon('Matching Workspace', 'matching', GitCompareArrows),
+    soon('Placement Pipeline', 'placement-pipeline', ListChecks),
+    soon('Documents & Compliance', 'documents-compliance', FileSignature),
+    soon('Partners', 'partners', Building2),
+    soon('Schedule & Attendance', 'schedule-attendance', CalendarDays),
+    soon('Communication', 'communication', MessageSquare),
+    soon('Reports', 'reports', Award),
+    soon('My Profile', 'profile', User),
+  ],
+}
+
+export const navFor = (role) => ROLE_NAV[role] ?? NAV_ITEMS
+export const hasOwnNav = (role) => role in ROLE_NAV

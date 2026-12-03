@@ -75,99 +75,174 @@ export function Sparkline({ values, className }) {
   )
 }
 
-/** Horizontal funnel bars: one hue, value labels in ink, step-to-step conversion on hover. */
+/** Funnel chart: one hue, darkest at the top, with the count and step conversion beside each stage. */
 export function FunnelChart({ steps }) {
   const [hover, setHover] = useState(null)
+  const w = 520
+  const row = 34
+  const funnelW = 300
+  const center = funnelW / 2
   const max = Math.max(1, steps[0]?.count ?? 1)
+  const width = (step) => Math.max(26, (step.count / max) * funnelW)
+
   return (
-    <ol className="grid gap-1.5" aria-label="Recruitment funnel">
+    <svg viewBox={`0 0 ${w} ${steps.length * row}`} className="h-auto w-full" role="img" aria-label="Recruitment funnel">
       {steps.map((s, i) => {
-        const prev = i > 0 ? steps[i - 1].count : null
-        const rate = prev ? Math.round((s.count / prev) * 100) : null
+        const top = width(s)
+        const bottom = i < steps.length - 1 ? width(steps[i + 1]) : top
+        const y = i * row
+        const rate = i > 0 && steps[i - 1].count ? Math.round((s.count / steps[i - 1].count) * 100) : null
         return (
-          <li
-            key={s.label}
-            className={cn('grid grid-cols-[96px_1fr_88px] items-center gap-3 rounded-md px-1 py-0.5 text-[13px]', hover === i && 'bg-muted/60')}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
-          >
-            <span className="truncate text-muted-foreground">{s.label}</span>
-            <span className="h-5 rounded-r bg-muted/50">
-              <span className="block h-full rounded-r bg-brand-500 transition-[width] duration-500" style={{ width: `${Math.max(1, (s.count / max) * 100)}%` }} />
-            </span>
-            <span className="text-right tabular-nums">
-              <span className="font-semibold">{s.count}</span>
-              {rate !== null && <span className={cn('ml-1.5 text-[11px] text-muted-foreground', hover !== i && 'max-sm:hidden')}>{rate}%</span>}
-            </span>
-          </li>
+          <g key={s.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <rect x="0" y={y} width={w} height={row} fill={hover === i ? 'var(--color-muted)' : 'transparent'} />
+            <path
+              d={`M${center - top / 2},${y + 1} H${center + top / 2} L${center + bottom / 2},${y + row - 1} H${center - bottom / 2} Z`}
+              fill="var(--color-brand-500)"
+              opacity={1 - (i / steps.length) * 0.5}
+            />
+            <text x={funnelW + 22} y={y + row / 2 + 4} className="fill-muted-foreground text-[12px]">
+              {s.label}
+            </text>
+            <text x={w - 52} y={y + row / 2 + 4} textAnchor="end" className="fill-foreground text-[13px] font-semibold">
+              {s.count}
+            </text>
+            <text x={w - 6} y={y + row / 2 + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
+              {rate === null ? '' : `${rate}%`}
+              {rate !== null && <title>Share of the previous stage</title>}
+            </text>
+          </g>
         )
       })}
-    </ol>
+    </svg>
   )
 }
 
-/** Monthly column chart with a dashed target line and a hover tooltip. */
-export function ColumnTrendChart({ data, valueKey, targetKey, labelFor, format = 'currency' }) {
+function gridTicks(max) {
+  return [0, max / 2, max].map((t) => Math.round(t / 1000) * 1000)
+}
+
+function ChartGrid({ ticks, y, left, right }) {
+  return ticks.map((t) => (
+    <g key={t}>
+      <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
+      <text x={left - 6} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
+        {formatValue(t, 'compact-currency')}
+      </text>
+    </g>
+  ))
+}
+
+/** Vertical bar chart with a value above each bar. */
+export function VerticalBarChart({ data, labelKey, valueKey, label }) {
   const [hover, setHover] = useState(null)
   const w = 520
-  const h = 200
-  const pad = { top: 16, right: 64, bottom: 26, left: 52 }
+  const h = 238
+  const pad = { top: 22, right: 8, bottom: 28, left: 52 }
+  const top = Math.max(1, ...data.map((d) => d[valueKey])) * 1.08
+  const y = (v) => pad.top + (1 - v / top) * (h - pad.top - pad.bottom)
+  const band = (w - pad.left - pad.right) / data.length
+  const barW = Math.min(48, band * 0.55)
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label={label}>
+      <ChartGrid ticks={gridTicks(top / 1.08)} y={y} left={pad.left} right={w - pad.right} />
+      {data.map((d, i) => {
+        const x = pad.left + band * i + (band - barW) / 2
+        const v = d[valueKey]
+        const r = Math.min(4, (y(0) - y(v)) / 2)
+        return (
+          <g key={d[labelKey]} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <rect x={pad.left + band * i} y={pad.top} width={band} height={h - pad.top - pad.bottom} fill="transparent" />
+            <path
+              d={`M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + barW - r} Q${x + barW},${y(v)} ${x + barW},${y(v) + r} V${y(0)} Z`}
+              fill="var(--color-brand-500)"
+              opacity={hover === null || hover === i ? 1 : 0.55}
+            />
+            <text x={x + barW / 2} y={y(v) - 6} textAnchor="middle" className="fill-foreground text-[11px] font-semibold">
+              {formatValue(v, 'compact-currency')}
+              <title>{`${d[labelKey]}: ${formatValue(v, 'currency')}`}</title>
+            </text>
+            <text x={x + barW / 2} y={h - 9} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+              {d[labelKey]}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/** Smooth path through the points that never overshoots between two values (monotone cubic). */
+function smoothPath(points) {
+  const slopes = points.slice(1).map((p, i) => (p[1] - points[i][1]) / (p[0] - points[i][0]))
+  const tangents = points.map((_, i) => {
+    if (i === 0) return slopes[0]
+    if (i === points.length - 1) return slopes.at(-1)
+    return slopes[i - 1] * slopes[i] <= 0 ? 0 : 2 / (1 / slopes[i - 1] + 1 / slopes[i])
+  })
+  return points.slice(1).reduce((path, [x, y], i) => {
+    const [px, py] = points[i]
+    const third = (x - px) / 3
+    return `${path} C${px + third},${py + tangents[i] * third} ${x - third},${y - tangents[i + 1] * third} ${x},${y}`
+  }, `M${points[0][0]},${points[0][1]}`)
+}
+
+/** Smooth line with a shaded area, a dashed target line and a hover tooltip. */
+export function AreaTrendChart({ data, valueKey, targetKey, labelFor, label }) {
+  const [hover, setHover] = useState(null)
+  const w = 1000
+  const h = 260
+  const pad = { top: 20, right: 70, bottom: 28, left: 56 }
   const values = data.map((d) => d[valueKey])
   const target = targetKey ? data[0][targetKey] : null
   const top = Math.max(...values, target ?? 0) * 1.12
   const y = (v) => pad.top + (1 - v / top) * (h - pad.top - pad.bottom)
-  const band = (w - pad.left - pad.right) / data.length
-  const barW = Math.min(36, band * 0.55)
-  const ticks = [0, top / 2, top].map((t) => Math.round(t / 1000) * 1000)
+  const step = (w - pad.left - pad.right) / Math.max(1, data.length - 1)
+  const x = (i) => pad.left + step * i
+  const line = smoothPath(values.map((v, i) => [x(i), y(v)]))
 
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label="Cash collected by month">
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.left} x2={w - pad.right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
-            <text x={pad.left - 6} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
-              {formatValue(t, 'compact-currency')}
-            </text>
-          </g>
-        ))}
-        {data.map((d, i) => {
-          const x = pad.left + band * i + (band - barW) / 2
-          const v = d[valueKey]
-          return (
-            <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-              <rect x={pad.left + band * i} y={pad.top} width={band} height={h - pad.top - pad.bottom} fill={hover === i ? 'var(--color-muted)' : 'transparent'} opacity="0.6" />
-              <path
-                d={`M${x},${y(0)} V${y(v) + 4} Q${x},${y(v)} ${x + 4},${y(v)} H${x + barW - 4} Q${x + barW},${y(v)} ${x + barW},${y(v) + 4} V${y(0)} Z`}
-                fill="var(--color-brand-500)"
-                opacity={hover === null || hover === i ? 1 : 0.55}
-              />
-              <text x={x + barW / 2} y={h - 8} textAnchor="middle" className="fill-muted-foreground text-[10px]">
-                {labelFor(d)}
-              </text>
-            </g>
-          )
-        })}
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label={label}>
+        <defs>
+          <linearGradient id="area-shade" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-brand-500)" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="var(--color-brand-500)" stopOpacity="0.03" />
+          </linearGradient>
+        </defs>
+        <ChartGrid ticks={gridTicks(top)} y={y} left={pad.left} right={w - pad.right} />
+        <path d={`${line} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill="url(#area-shade)" />
+        <path d={line} fill="none" stroke="var(--color-brand-500)" strokeWidth="2.5" strokeLinecap="round" />
         {target !== null && (
           <g pointerEvents="none">
-            <line x1={pad.left} x2={w - pad.right} y1={y(target)} y2={y(target)} stroke="var(--color-foreground)" strokeWidth="1.5" strokeDasharray="5 4" />
-            <text x={w - pad.right + 6} y={y(target) - 2} className="fill-foreground text-[10px] font-semibold">
+            <line x1={pad.left} x2={w - pad.right} y1={y(target)} y2={y(target)} stroke="var(--color-foreground)" strokeWidth="1.2" strokeDasharray="5 4" />
+            <text x={w - pad.right + 8} y={y(target) - 2} className="fill-foreground text-[11px] font-semibold">
               Target
             </text>
-            <text x={w - pad.right + 6} y={y(target) + 10} className="fill-muted-foreground text-[10px]">
+            <text x={w - pad.right + 8} y={y(target) + 11} className="fill-muted-foreground text-[11px]">
               {formatValue(target, 'compact-currency')}
             </text>
           </g>
         )}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={y(0)} stroke="var(--color-muted-foreground)" strokeWidth="1" />}
+        {data.map((d, i) => (
+          <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <rect x={x(i) - step / 2} y={pad.top} width={step} height={h - pad.top - pad.bottom} fill="transparent" />
+            <circle cx={x(i)} cy={y(values[i])} r={hover === i ? 6 : 4} fill="var(--color-brand-500)" stroke="white" strokeWidth="2" />
+            <text x={x(i)} y={h - 9} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+              {labelFor(d)}
+            </text>
+          </g>
+        ))}
       </svg>
       {hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md"
-          style={{ left: `${((pad.left + band * hover + band / 2) / w) * 100}%` }}
+          className="pointer-events-none absolute top-0 z-10 rounded-md border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md"
+          style={{ left: `${(x(hover) / w) * 100}%`, transform: `translateX(-${(hover / Math.max(1, data.length - 1)) * 100}%)` }}
         >
           <p className="font-semibold">{labelFor(data[hover], true)}</p>
-          <p>Collected: {formatValue(data[hover][valueKey], format)}</p>
-          {target !== null && <p className="text-muted-foreground">vs target: {formatValue(data[hover][valueKey] - target, format)}</p>}
+          <p>Collected: {formatValue(values[hover], 'currency')}</p>
+          {target !== null && <p className="text-muted-foreground">vs target: {formatValue(values[hover] - target, 'currency')}</p>}
         </div>
       )}
     </div>

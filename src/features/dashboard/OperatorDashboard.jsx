@@ -35,7 +35,7 @@ import { api } from '@/lib/api-client'
 import { formatDate, formatDateTime, formatRelative, greeting, fromDateTimeInput } from '@/lib/format'
 import { useApiMutation, useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { ColumnTrendChart, FunnelChart, Sparkline, formatValue } from './parts'
+import { AreaTrendChart, FunnelChart, Sparkline, VerticalBarChart, formatValue } from './parts'
 
 const SAVED_VIEW_KEY = 'tvi.operator.view'
 const EMPTY_FILTERS = { days: '30', program_id: '', intake_id: '', campus: '', cohort: '', student_status: '', lead_source_id: '', manager_id: '' }
@@ -70,6 +70,9 @@ function exportKpis(data) {
   for (const g of data.kpi_groups) {
     for (const k of g.kpis) rows.push([g.label, k.label, k.value, k.target ?? '', k.difference ?? '', k.previous ?? '', STATUS_META[k.status].label])
   }
+  rows.push([])
+  rows.push(['Receivables age', 'Amount'])
+  for (const r of data.receivables) rows.push([r.bucket, r.amount])
   rows.push([])
   rows.push(['Funnel step', 'Leads'])
   for (const f of data.funnel) rows.push([f.label, f.count])
@@ -458,24 +461,17 @@ export function OperatorDashboard() {
             <SectionCard title="RECRUITMENT FUNNEL" description="Leads captured in the selected period, by furthest stage reached">
               <FunnelChart steps={data.funnel} />
             </SectionCard>
-            <SectionCard title="CASH COLLECTION TREND" description="Collected per month against the monthly target">
-              <ColumnTrendChart
+            <SectionCard title="RECEIVABLES AGING" description="Outstanding amounts by age">
+              <VerticalBarChart data={data.receivables} labelKey="bucket" valueKey="amount" label="Receivables aging" />
+            </SectionCard>
+            <SectionCard title="CASH COLLECTED – TREND" description="Collected per month against the monthly target" className="xl:col-span-2">
+              <AreaTrendChart
                 data={data.cash_collections}
                 valueKey="collected"
                 targetKey="target"
+                label="Cash collected by month"
                 labelFor={(d, long) => formatDate(`${d.month}-15`, long ? 'MMMM yyyy' : 'MMM')}
               />
-              <div className="mt-3 border-t pt-3">
-                <p className="mb-2 text-xs font-semibold text-muted-foreground">Receivables ageing</p>
-                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {data.receivables.map((r) => (
-                    <div key={r.bucket} className={cn('rounded-lg bg-muted/50 px-3 py-2', r.bucket === '60+ days' && 'bg-red-50')}>
-                      <dt className="text-[11px] text-muted-foreground">{r.bucket}</dt>
-                      <dd className={cn('text-sm font-bold tabular-nums', r.bucket === '60+ days' && 'text-red-700')}>{formatValue(r.amount, 'currency')}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
             </SectionCard>
           </div>
 

@@ -167,7 +167,8 @@ export const roleDashboardHandlers = [
         { bucket: 'Current', amount: 126400 },
         { bucket: '1–30 days', amount: 38900 },
         { bucket: '31–60 days', amount: 21700 },
-        { bucket: '60+ days', amount: 48250 },
+        { bucket: '61–90 days', amount: 27400 },
+        { bucket: 'Over 90 days', amount: 20850 },
       ],
       activities,
       quick_links: [

@@ -1,14 +1,18 @@
-import { NavLink } from 'react-router'
+import { LogOut } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Logo } from '@/components/common/layout'
+import { Logo, UserAvatar } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
+import { ROLE_LABELS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { NAV_ITEMS } from './nav'
+import { hasOwnNav, navFor } from './nav'
 
 export function Sidebar({ onNavigate }) {
-  const { user, can } = useAuth()
-  const items = NAV_ITEMS.filter((item) => !item.permission || can(item.permission))
+  const { user, can, logout } = useAuth()
+  const navigate = useNavigate()
+  const items = navFor(user?.role).filter((item) => !item.permission || can(item.permission))
+  const ownNav = hasOwnNav(user?.role)
   const { data: overdue } = useQuery({
     queryKey: ['tasks', 'overdue-count'],
     queryFn: () => api.get('/tasks', { scope: 'mine', when: 'overdue', per_page: 1 }),
@@ -19,7 +23,7 @@ export function Sidebar({ onNavigate }) {
   return (
     <aside className="flex h-full w-60 flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-4 pt-5 pb-4">
-        <Logo inverted subtitle={user?.role === 'PLACEMENT_COORDINATOR' ? 'Placement Coordinator' : 'TVI Team'} />
+        <Logo inverted subtitle={ownNav ? ROLE_LABELS[user.role] : 'TVI Team'} />
       </div>
       <nav className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Main">
         {items.map(({ label, to, icon: Icon, badgeKey }) => (
@@ -42,6 +46,26 @@ export function Sidebar({ onNavigate }) {
           </NavLink>
         ))}
       </nav>
+      {ownNav && (
+        <div className="m-3 mt-0 flex items-center gap-2.5 rounded-lg bg-sidebar-accent px-2.5 py-2">
+          <UserAvatar user={user} size="sm" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-xs font-semibold">{user.name}</p>
+            <p className="truncate text-[11px] text-white/75">{ROLE_LABELS[user.role]}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Sign out"
+            className="rounded-md p-1.5 hover:bg-white/15"
+            onClick={async () => {
+              await logout()
+              navigate('/login', { replace: true })
+            }}
+          >
+            <LogOut className="size-4" />
+          </button>
+        </div>
+      )}
     </aside>
   )
 }

@@ -54,7 +54,7 @@ Finance confirming the deposit, and the contract being signed. Use them to unloc
 |---|---|
 | §3.1 | Login, logout, forgot/reset password, role-based access in the UI and enforced by the API |
 | §3.2.1 | TVI Team dashboard: summary cards, 13-stage pipeline strip, Today's Tasks, Recent Leads, Applicants Requiring Action (+ full Action Centre), Pending Applications, Pending Documents, Recent Activity, My/Team views |
-| §3.2.2 | Management Operator executive dashboard: global filters (apply, clear, refresh, CSV export, saved view), Today's Action Centre (assign, note, contact, escalate, complete; other managers' items view-only), recruitment/student/finance/cohort KPIs against targets and the previous period, recruitment funnel, cash collection trend and receivables, quick navigation with alert counts, News & Intelligence placeholder |
+| §3.2.2 | Management Operator executive dashboard: global filters (apply, clear, refresh, CSV export, saved view), Today's Action Centre (assign, note, contact, escalate, complete; other managers' items view-only), recruitment/student/finance/cohort KPIs against targets and the previous period, recruitment funnel chart, receivables aging bar chart, cash collected trend (smooth line with shaded area), quick navigation with alert counts, News & Intelligence placeholder |
 | §3.2.3 | LMS Manager dashboard: summary cards, Today's Sessions with session details, At-Risk Learners, Recent Activity |
 | §3.2.4 | Placement Coordinator dashboard: summary cards, Active Placement Queue with student details, Document Deadlines with urgency, Facility Availability Summary |
 | §3.3.1 | Add Lead (validation, duplicate check, auto-assignment to the Team Manager) and lead capture API (API key, validation, idempotency) |
@@ -66,7 +66,8 @@ Finance confirming the deposit, and the contract being signed. Use them to unloc
 | §3.3.7 | Documents: upload with type/size/content validation, verify/reject (remarks required), replace → new version, version history, archive, restricted access to archived/previous versions |
 | §3.3.8 | Convert to Application with pre-conversion checks, duplicate protection, failed-attempt record, conversion history |
 
-Sidebar items outside this scope open a *planned for a later release* page.
+The Management Operator, LMS Manager and Placement Coordinator each have their own sidebar, following the client mocks
+of their screens. Sidebar items outside this scope open a *planned for a later release* page.
 
 ## Decisions to confirm with the client
 
@@ -74,7 +75,7 @@ Where the UI mocks and the SRS text disagree, the mock UI does the following:
 
 | Topic | UI mock | SRS text | Implemented |
 |---|---|---|---|
-| Document upload | PDF, JPG, PNG – 10 MB | Images only – 50 MB | Mock rule. Change `DOCUMENT_UPLOAD` in `src/lib/constants.js` |
+| Document upload | PDF, JPG, PNG – 10 MB | Images only – 50 MB | SRS rule: JPG and PNG, 50 MB. Set in `DOCUMENT_UPLOAD` in `src/lib/constants.js` |
 | Pipeline stages | Shows *Qualified* and *Follow Up Required* | 13 stages | The 13 SRS stages. *Follow up required* is a flag and KPI |
 | Edit Lead | Stage and staff editable | Only via Pipeline / Lead Assignment | Read-only, with *Change stage* / *Reassign* shortcuts |
 | Add Lead | Assigned Staff and Current Stage fields | Auto: New Lead → Team Manager | Stage fixed to New Lead. Staff defaults to the manager, and only the manager can change it |
