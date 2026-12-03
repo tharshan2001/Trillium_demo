@@ -370,8 +370,8 @@ export function buildSeed(version) {
           })
           lead.conversion_status = 'Application Created'
           activity(lead, 'application_created', `Application ${application.application_number} created`, at, by, null, { type: 'application', id: appId })
-          doc(lead, 'Passport_Copy.pdf', 'ID Proof', 'application/pdf', at + HOUR, by, 'Valid', { expiry_date: '2031-05-14' })
-          doc(lead, 'Academic_Transcript.pdf', 'Education', 'application/pdf', at + 2 * HOUR, by, i >= 5 ? 'Valid' : 'Pending')
+          doc(lead, 'Passport_Copy.jpg', 'ID Proof', 'image/jpeg', at + HOUR, by, 'Valid', { expiry_date: '2031-05-14' })
+          doc(lead, 'Academic_Transcript.jpg', 'Education', 'image/jpeg', at + 2 * HOUR, by, i >= 5 ? 'Valid' : 'Pending')
           break
         }
         case 'APPLICATION_SUBMITTED':
@@ -380,9 +380,9 @@ export function buildSeed(version) {
               ? faker.helpers.arrayElement(['Submitted', 'Submitted', 'Under Review', 'Additional Docs Required'])
               : 'Submitted'
           application.submitted_at = iso(at)
-          doc(lead, 'Application_Form.pdf', 'Application', 'application/pdf', at, by, 'Pending')
+          doc(lead, 'Application_Form.jpg', 'Application', 'image/jpeg', at, by, 'Pending')
           if (lead.residential_status === 'International Student') {
-            doc(lead, 'English_Test_Result.pdf', 'Language Proof', 'application/pdf', at + HOUR, by, 'Pending', { expiry_date: '2027-03-01' })
+            doc(lead, 'English_Test_Result.jpg', 'Language Proof', 'image/jpeg', at + HOUR, by, 'Pending', { expiry_date: '2027-03-01' })
           }
           break
         case 'ACCEPTED':
@@ -529,7 +529,7 @@ export function buildSeed(version) {
   const lead = (first) => db.leads.find((l) => l.first_name === first)
   notify(1, 'New lead assigned', 'Emily Carter was assigned to you.', `/leads/${lead('Emily').lead_id}`, 30)
   notify(1, 'Follow-up due today', 'Follow up with Carlos Rivera is due today.', `/leads/${lead('Carlos').lead_id}/follow-ups`, 2)
-  notify(1, 'Document uploaded', 'James Wilson uploaded Application_Form.pdf.', `/leads/${lead('James').lead_id}/documents`, 5)
+  notify(1, 'Document uploaded', 'James Wilson uploaded Application_Form.jpg.', `/leads/${lead('James').lead_id}/documents`, 5)
   notify(MANAGER_ID, 'New lead received', 'Noah Patel was captured from a community partner.', `/leads/${lead('Noah').lead_id}`, 2)
   notify(2, 'Follow-up overdue', 'Mei Tanaka follow-up is overdue.', `/leads/${lead('Mei').lead_id}/follow-ups`, 20)
 

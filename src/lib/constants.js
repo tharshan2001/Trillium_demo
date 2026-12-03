@@ -162,14 +162,14 @@ export const VERIFICATION_STATUSES = ['Pending', 'Valid', 'Rejected', 'Expired']
  * Lead document upload rules. The client UI mock allows PDF/JPG/PNG up to 10 MB;
  * the SRS text says "images only, 50 MB". Change here once the client confirms.
  */
+/** SRS §3.3.7 – lead documents are images only, up to 50 MB (52,428,800 bytes). */
 export const DOCUMENT_UPLOAD = {
   accept: {
-    'application/pdf': ['.pdf'],
     'image/jpeg': ['.jpg', '.jpeg'],
     'image/png': ['.png'],
   },
-  label: 'PDF, JPG, PNG',
-  maxBytes: 10 * 1024 * 1024,
+  label: 'JPG, PNG',
+  maxBytes: 50 * 1024 * 1024,
 }
 
 export const APPLICATION_STATUSES = ['Draft', 'Submitted', 'Under Review', 'Additional Docs Required', 'Approved', 'Enrolled']

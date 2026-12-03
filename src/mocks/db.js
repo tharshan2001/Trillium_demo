@@ -6,7 +6,7 @@ import { buildSeed } from './seed'
  * so a demo survives page reloads. Uploaded file contents are kept in memory only.
  */
 const STORAGE_KEY = 'tvi.mock.db'
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 
 let state = null
 export const fileStore = new Map()

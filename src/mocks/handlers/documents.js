@@ -6,7 +6,6 @@ import { addActivity, addAudit, fullName, userRef } from '../services'
 import { findLeadFor } from './leads'
 
 const SIGNATURES = {
-  'application/pdf': [[0x25, 0x50, 0x44, 0x46]],
   'image/png': [[0x89, 0x50, 0x4e, 0x47]],
   'image/jpeg': [[0xff, 0xd8, 0xff]],
 }
@@ -47,27 +46,19 @@ function storeFile(file) {
   return reference
 }
 
-/** Minimal one-page PDF so seeded documents can be opened in the demo. */
-function placeholderPdf(title) {
-  const text = `TVI demo document: ${title}`.replace(/[()\\]/g, '')
-  const content = `BT /F1 18 Tf 72 720 Td (${text}) Tj ET`
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ]
-  let body = '%PDF-1.4\n'
-  const offsets = []
-  objects.forEach((obj, i) => {
-    offsets.push(body.length)
-    body += `${i + 1} 0 obj\n${obj}\nendobj\n`
-  })
-  const xref = body.length
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
-  return body
+/** Draws a labelled image so seeded documents can be opened and downloaded. */
+async function placeholderImage(doc, caption) {
+  const canvas = new OffscreenCanvas(900, 600)
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#fbf1f2'
+  context.fillRect(0, 0, 900, 600)
+  context.fillStyle = '#8f2d35'
+  context.textAlign = 'center'
+  context.font = '600 30px sans-serif'
+  context.fillText(doc.document_title, 450, 285)
+  context.font = '22px sans-serif'
+  context.fillText(caption, 450, 330)
+  return canvas.convertToBlob({ type: doc.mime_type })
 }
 
 export const documentHandlers = [
@@ -209,20 +200,13 @@ export const documentHandlers = [
     return { data: versions }
   }),
 
-  route.get('/files/:ref', ({ request, params }) => {
+  route.get('/files/:ref', async ({ request, params }) => {
     requireUser(request, 'leads.view')
     const ref = decodeURIComponent(params.ref)
     const doc = getDb().lead_documents.find((d) => d.storage_reference === ref)
     if (!doc) fail(404, 'File not found.')
-    const stored = fileStore.get(ref)
-    const headers = { 'Content-Disposition': `inline; filename="${doc.original_filename}"` }
-    if (stored) return new Response(stored, { headers: { ...headers, 'Content-Type': stored.type } })
-    if (doc.mime_type === 'application/pdf') {
-      return new Response(placeholderPdf(`${doc.document_title} – ${fullName(getDb().leads.find((l) => l.lead_id === doc.lead_id))}`), {
-        headers: { ...headers, 'Content-Type': 'application/pdf' },
-      })
-    }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="100%" height="100%" fill="#fbf1f2"/><text x="50%" y="50%" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#8f2d35">${doc.original_filename}</text></svg>`
-    return new Response(svg, { headers: { ...headers, 'Content-Type': 'image/svg+xml' } })
+    const lead = getDb().leads.find((l) => l.lead_id === doc.lead_id)
+    const file = fileStore.get(ref) ?? (await placeholderImage(doc, `Sample document – ${fullName(lead)}`))
+    return new Response(file, { headers: { 'Content-Type': file.type, 'Content-Disposition': `inline; filename="${doc.original_filename}"` } })
   }),
 ]
