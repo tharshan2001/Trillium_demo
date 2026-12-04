@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { AlertTriangle, GraduationCap, Info, Loader2, Lock, NotebookPen, Plus, User, UserCog } from 'lucide-react'
+import { AlertTriangle, GraduationCap, Info, Loader2, Lock, NotebookPen, Phone, Plus, User, UserCog } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,9 @@ import { CharCounterTextarea, Field, NativeSelect } from '@/components/common/fo
 import { ErrorBlock, LoadingBlock, PageHeader, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
+import { formatDate } from '@/lib/format'
 import { applyServerErrors, useApiMutation, useLookups } from '@/lib/query'
+import { cn } from '@/lib/utils'
 import { useLead } from '../api'
 import { ReassignDialog } from '../assignment/ReassignDialog'
 import { MoveStageDialog } from '../pipeline/MoveStageDialog'
@@ -142,6 +144,197 @@ function LeadForm({ lead }) {
   const notes = useWatch({ control, name: 'notes' })
   const isManager = user.role === 'TVI_TEAM_MANAGER'
 
+  const firstName = (
+    <Field label="First Name" htmlFor="first_name" required error={errors.first_name?.message}>
+      <Input id="first_name" placeholder="Enter first name" aria-invalid={!!errors.first_name} {...register('first_name', { onBlur: checkDuplicates })} />
+    </Field>
+  )
+  const lastName = (
+    <Field label="Last Name" htmlFor="last_name" required error={errors.last_name?.message}>
+      <Input id="last_name" placeholder="Enter last name" aria-invalid={!!errors.last_name} {...register('last_name')} />
+    </Field>
+  )
+  const phone = (
+    <Field label="Phone" htmlFor="phone_number" required error={errors.phone_number?.message}>
+      <Input
+        id="phone_number"
+        type="tel"
+        placeholder="+1 416 555 1001"
+        aria-invalid={!!errors.phone_number}
+        {...register('phone_number', { onBlur: checkDuplicates })}
+      />
+    </Field>
+  )
+  const email = (
+    <Field label="Email" htmlFor="email" required error={errors.email?.message}>
+      <Input id="email" type="email" placeholder="Enter email address" aria-invalid={!!errors.email} {...register('email', { onBlur: checkDuplicates })} />
+    </Field>
+  )
+  const contactMethod = (
+    <Field label="Preferred Contact Method" htmlFor="preferred_contact_method" required error={errors.preferred_contact_method?.message}>
+      <NativeSelect id="preferred_contact_method" invalid={!!errors.preferred_contact_method} {...register('preferred_contact_method')}>
+        <option value="">Select contact method</option>
+        {lookups?.contact_methods.map((m) => (
+          <option key={m}>{m}</option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const program = (
+    <Field label="Program Interest" htmlFor="program_id" required error={errors.program_id?.message}>
+      <NativeSelect id="program_id" invalid={!!errors.program_id} {...register('program_id')}>
+        <option value="">Select a program</option>
+        {lookups?.programs.map((p) => (
+          <option key={p.program_id} value={p.program_id}>
+            {p.name}
+          </option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const source = (
+    <Field label="Lead Source" htmlFor="lead_source_id" required error={errors.lead_source_id?.message}>
+      <NativeSelect id="lead_source_id" invalid={!!errors.lead_source_id} {...register('lead_source_id')}>
+        <option value="">Select lead source</option>
+        {lookups?.lead_sources.map((s) => (
+          <option key={s.source_id} value={s.source_id}>
+            {s.source_name}
+          </option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const startDate = (
+    <Field label="Preferred Start Date" htmlFor="preferred_start_date" required error={errors.preferred_start_date?.message}>
+      <Input id="preferred_start_date" type="date" aria-invalid={!!errors.preferred_start_date} {...register('preferred_start_date')} />
+    </Field>
+  )
+  const priority = (
+    <Field label="Priority" htmlFor="priority" required>
+      <NativeSelect id="priority" {...register('priority')}>
+        {lookups?.priorities.map((p) => (
+          <option key={p}>{p}</option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const stage = (
+    <Field label="Current Stage" help={isEdit ? 'Change the stage from the pipeline.' : 'Set automatically.'}>
+      <div className="flex h-8 items-center justify-between rounded-lg border bg-brand-50/60 px-2.5">
+        <StageBadge stage={isEdit ? lead.stage : { stage_code: 'NEW_LEAD', stage_name: 'New Lead' }} />
+        {isEdit && can('leads.change_stage') ? (
+          <Button type="button" variant="link" size="xs" onClick={() => setDialog('stage')}>
+            Change stage
+          </Button>
+        ) : (
+          <Lock className="size-3.5 text-muted-foreground" />
+        )}
+      </div>
+    </Field>
+  )
+  const staff = (
+    <Field
+      label="Assigned Staff"
+      htmlFor="assigned_to"
+      help={isEdit ? 'Reassign from Lead Assignment.' : isManager ? 'You can assign it to a counsellor now.' : 'Auto-assigned to the Team Manager.'}
+    >
+      {isEdit ? (
+        <div className="flex h-8 items-center justify-between rounded-lg border bg-muted/50 px-2.5 text-sm">
+          {lead.assignee?.name}
+          {can('leads.assign') ? (
+            <Button type="button" variant="link" size="xs" onClick={() => setDialog('reassign')}>
+              Reassign
+            </Button>
+          ) : (
+            <Lock className="size-3.5 text-muted-foreground" />
+          )}
+        </div>
+      ) : (
+        <NativeSelect id="assigned_to" disabled={!isManager} {...register('assigned_to')}>
+          {lookups?.staff.map((s) => (
+            <option key={s.user_id} value={s.user_id}>
+              {s.name}
+              {s.user_id === lookups.team_manager_id ? ' (Team Manager)' : ''}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+    </Field>
+  )
+  const residential = (
+    <Field label="Residential Status" htmlFor="residential_status" required error={errors.residential_status?.message}>
+      <NativeSelect id="residential_status" invalid={!!errors.residential_status} {...register('residential_status')}>
+        <option value="">Select residential status</option>
+        {lookups?.residential_statuses.map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const consent = (
+    <Field label="Consent Status" htmlFor="consent_status" required error={errors.consent_status?.message}>
+      <NativeSelect id="consent_status" invalid={!!errors.consent_status} {...register('consent_status')}>
+        <option value="">Select consent status</option>
+        {lookups?.consent_statuses.map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </NativeSelect>
+    </Field>
+  )
+  const noteField = (
+    <Field label="Notes" htmlFor="notes" className="mt-4" error={errors.notes?.message}>
+      <CharCounterTextarea
+        id="notes"
+        maxLength={1000}
+        value={notes}
+        placeholder="Add any relevant notes about this lead (e.g., interests, background, follow-up details, etc.)"
+        {...register('notes')}
+      />
+    </Field>
+  )
+  const duplicateWarning = (
+    <>
+      {softWarning && (
+        <div className="mt-4 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            Possible duplicate:{' '}
+            {softWarning.map((d, i) => (
+              <span key={d.lead_id}>
+                {i > 0 && ', '}
+                <Link to={`/leads/${d.lead_id}`} target="_blank" className="font-semibold underline">
+                  {d.full_name} ({d.lead_number})
+                </Link>{' '}
+                matches on {d.matched_on.join(' & ')}
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+    </>
+  )
+  const preferences = (
+    <fieldset className="mt-4 grid gap-2">
+      <legend className="mb-1 text-xs font-semibold">Communication Preferences</legend>
+      {[
+        ['email_opt_in', 'Receive email communications (e.g., program updates, next steps)'],
+        ['phone_opt_in', 'Receive phone/SMS communications (e.g., reminders, follow-ups)'],
+      ].map(([name, label]) => (
+        <Controller
+          key={name}
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} />
+              {label}
+            </label>
+          )}
+        />
+      ))}
+    </fieldset>
+  )
+
   return (
     <>
       <PageHeader
@@ -153,187 +346,99 @@ function LeadForm({ lead }) {
         ]}
       />
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
+        {isEdit ? (
+          <div className="grid gap-4 xl:grid-cols-2">
+          <SectionCard title="Personal Information" icon={User}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {firstName}
+              {lastName}
+            </div>
+          </SectionCard>
+          <SectionCard title="Contact Details" icon={Phone}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {phone}
+              {email}
+              {contactMethod}
+            </div>
+            {duplicateWarning}
+          </SectionCard>
+          <SectionCard title="Recruitment Details" icon={GraduationCap}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {program}
+              {source}
+              {startDate}
+            </div>
+          </SectionCard>
+          <SectionCard title="Assignment & Follow-Up" icon={UserCog}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {stage}
+              {staff}
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="Next Follow-Up Date" help="Add or reschedule it under Follow-Ups so the reason is recorded.">
+                <div className="flex h-8 items-center justify-between rounded-lg border bg-muted/50 px-2.5 text-sm">
+                  {lead?.next_follow_up ? formatDate(lead.next_follow_up.due_at) : 'Not scheduled'}
+                  <Button type="button" variant="link" size="xs" asChild>
+                    <Link to={`/leads/${lead?.lead_id}/follow-ups`}>Manage</Link>
+                  </Button>
+                </div>
+              </Field>
+              {priority}
+            </div>
+          </SectionCard>
+          <SectionCard title="Additional Details" icon={Info}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {consent}
+              {residential}
+            </div>
+            {preferences}
+          </SectionCard>
+          <SectionCard title="Additional Notes" icon={NotebookPen}>
+            {noteField}
+          </SectionCard>
+          </div>
+        ) : (
+          <>
         <div className="grid gap-4 xl:grid-cols-2">
           <SectionCard title="Personal Information" description="Basic contact details for the prospective student." icon={User}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First Name" htmlFor="first_name" required error={errors.first_name?.message}>
-                <Input id="first_name" placeholder="Enter first name" aria-invalid={!!errors.first_name} {...register('first_name', { onBlur: checkDuplicates })} />
-              </Field>
-              <Field label="Last Name" htmlFor="last_name" required error={errors.last_name?.message}>
-                <Input id="last_name" placeholder="Enter last name" aria-invalid={!!errors.last_name} {...register('last_name')} />
-              </Field>
-              <Field label="Phone" htmlFor="phone_number" required error={errors.phone_number?.message}>
-                <Input
-                  id="phone_number"
-                  type="tel"
-                  placeholder="+1 416 555 1001"
-                  aria-invalid={!!errors.phone_number}
-                  {...register('phone_number', { onBlur: checkDuplicates })}
-                />
-              </Field>
-              <Field label="Email" htmlFor="email" required error={errors.email?.message}>
-                <Input id="email" type="email" placeholder="Enter email address" aria-invalid={!!errors.email} {...register('email', { onBlur: checkDuplicates })} />
-              </Field>
-              <Field label="Preferred Contact Method" htmlFor="preferred_contact_method" required error={errors.preferred_contact_method?.message}>
-                <NativeSelect id="preferred_contact_method" invalid={!!errors.preferred_contact_method} {...register('preferred_contact_method')}>
-                  <option value="">Select contact method</option>
-                  {lookups?.contact_methods.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
+              {firstName}
+              {lastName}
+              {phone}
+              {email}
+              {contactMethod}
             </div>
-            {softWarning && (
-              <div className="mt-4 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  Possible duplicate:{' '}
-                  {softWarning.map((d, i) => (
-                    <span key={d.lead_id}>
-                      {i > 0 && ', '}
-                      <Link to={`/leads/${d.lead_id}`} target="_blank" className="font-semibold underline">
-                        {d.full_name} ({d.lead_number})
-                      </Link>{' '}
-                      matches on {d.matched_on.join(' & ')}
-                    </span>
-                  ))}
-                </span>
-              </div>
-            )}
+            {duplicateWarning}
           </SectionCard>
-
           <SectionCard title="Recruitment Details" description="Program and recruitment information for this lead." icon={GraduationCap}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Program Interest" htmlFor="program_id" required error={errors.program_id?.message}>
-                <NativeSelect id="program_id" invalid={!!errors.program_id} {...register('program_id')}>
-                  <option value="">Select a program</option>
-                  {lookups?.programs.map((p) => (
-                    <option key={p.program_id} value={p.program_id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field label="Lead Source" htmlFor="lead_source_id" required error={errors.lead_source_id?.message}>
-                <NativeSelect id="lead_source_id" invalid={!!errors.lead_source_id} {...register('lead_source_id')}>
-                  <option value="">Select lead source</option>
-                  {lookups?.lead_sources.map((s) => (
-                    <option key={s.source_id} value={s.source_id}>
-                      {s.source_name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field label="Preferred Start Date" htmlFor="preferred_start_date" required error={errors.preferred_start_date?.message}>
-                <Input id="preferred_start_date" type="date" aria-invalid={!!errors.preferred_start_date} {...register('preferred_start_date')} />
-              </Field>
-              <Field label="Priority" htmlFor="priority" required>
-                <NativeSelect id="priority" {...register('priority')}>
-                  {lookups?.priorities.map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
+              {program}
+              {source}
+              {startDate}
+              {priority}
             </div>
           </SectionCard>
         </div>
-
         <div className="grid gap-4 xl:grid-cols-2">
           <SectionCard title="Assignment & Stage" description="New leads start at New Lead and go to the TVI Team Manager." icon={UserCog}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Current Stage" help={isEdit ? 'Change the stage from the pipeline.' : 'Set automatically.'}>
-                <div className="flex h-8 items-center justify-between rounded-lg border bg-brand-50/60 px-2.5">
-                  <StageBadge stage={isEdit ? lead.stage : { stage_code: 'NEW_LEAD', stage_name: 'New Lead' }} />
-                  {isEdit && can('leads.change_stage') ? (
-                    <Button type="button" variant="link" size="xs" onClick={() => setDialog('stage')}>
-                      Change stage
-                    </Button>
-                  ) : (
-                    <Lock className="size-3.5 text-muted-foreground" />
-                  )}
-                </div>
-              </Field>
-              <Field
-                label="Assigned Staff"
-                htmlFor="assigned_to"
-                help={isEdit ? 'Reassign from Lead Assignment.' : isManager ? 'You can assign it to a counsellor now.' : 'Auto-assigned to the Team Manager.'}
-              >
-                {isEdit ? (
-                  <div className="flex h-8 items-center justify-between rounded-lg border bg-muted/50 px-2.5 text-sm">
-                    {lead.assignee?.name}
-                    {can('leads.assign') ? (
-                      <Button type="button" variant="link" size="xs" onClick={() => setDialog('reassign')}>
-                        Reassign
-                      </Button>
-                    ) : (
-                      <Lock className="size-3.5 text-muted-foreground" />
-                    )}
-                  </div>
-                ) : (
-                  <NativeSelect id="assigned_to" disabled={!isManager} {...register('assigned_to')}>
-                    {lookups?.staff.map((s) => (
-                      <option key={s.user_id} value={s.user_id}>
-                        {s.name}
-                        {s.user_id === lookups.team_manager_id ? ' (Team Manager)' : ''}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
+              {stage}
+              {staff}
             </div>
           </SectionCard>
-
           <SectionCard title="Additional Information" description="Status, consents, and any relevant notes." icon={NotebookPen}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Residential Status" htmlFor="residential_status" required error={errors.residential_status?.message}>
-                <NativeSelect id="residential_status" invalid={!!errors.residential_status} {...register('residential_status')}>
-                  <option value="">Select residential status</option>
-                  {lookups?.residential_statuses.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field label="Consent Status" htmlFor="consent_status" required error={errors.consent_status?.message}>
-                <NativeSelect id="consent_status" invalid={!!errors.consent_status} {...register('consent_status')}>
-                  <option value="">Select consent status</option>
-                  {lookups?.consent_statuses.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
+              {residential}
+              {consent}
             </div>
-            <fieldset className="mt-4 grid gap-2">
-              <legend className="mb-1 text-xs font-semibold">Communication Preferences</legend>
-              {[
-                ['email_opt_in', 'Receive email communications (e.g., program updates, next steps)'],
-                ['phone_opt_in', 'Receive phone/SMS communications (e.g., reminders, follow-ups)'],
-              ].map(([name, label]) => (
-                <Controller
-                  key={name}
-                  name={name}
-                  control={control}
-                  render={({ field }) => (
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} />
-                      {label}
-                    </label>
-                  )}
-                />
-              ))}
-            </fieldset>
-            <Field label="Notes" htmlFor="notes" className="mt-4" error={errors.notes?.message}>
-              <CharCounterTextarea
-                id="notes"
-                maxLength={1000}
-                value={notes}
-                placeholder="Add any relevant notes about this lead (e.g., interests, background, follow-up details, etc.)"
-                {...register('notes')}
-              />
-            </Field>
+            {preferences}
+            <div className="mt-4">{noteField}</div>
           </SectionCard>
         </div>
+          </>
+        )}
 
-        <div className="flex items-center gap-2">
+        <div className={cn('flex items-center gap-2', isEdit && 'flex-row-reverse')}>
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? <Loader2 className="animate-spin" /> : !isEdit && <Plus />} {isEdit ? 'Save Changes' : 'Save Lead'}
           </Button>
@@ -341,7 +446,7 @@ function LeadForm({ lead }) {
             Cancel
           </Button>
           {isEdit && isDirty && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
               <Info className="size-3.5" /> Unsaved changes
             </span>
           )}

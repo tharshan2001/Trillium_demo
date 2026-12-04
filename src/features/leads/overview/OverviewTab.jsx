@@ -35,7 +35,7 @@ export function OverviewTab() {
         </div>
       )}
 
-      <div className="grid gap-4 2xl:grid-cols-[1fr_380px]">
+      <div className="grid gap-4 min-[1380px]:grid-cols-[1fr_290px]">
         <div className="grid content-start gap-4 lg:grid-cols-2">
           <SectionCard title="Personal Information" icon={User}>
             <dl>
