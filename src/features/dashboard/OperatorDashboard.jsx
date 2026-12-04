@@ -65,6 +65,12 @@ function toQuery(filters) {
   return Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''))
 }
 
+/** Says which records a group of figures is built from, and which filters cannot apply to it. */
+function scopeNote(group, filters, studentCount) {
+  if (group === 'recruitment') return filters.student_status ? 'From lead records · student status does not apply to prospects' : 'From lead records'
+  return `From ${studentCount} sample student record${studentCount === 1 ? '' : 's'}${group === 'finance' ? '' : ' · current position, not affected by date range'}`
+}
+
 function exportKpis(data) {
   const rows = [['Group', 'Indicator', 'Current', 'Target', 'Difference', 'Previous period', 'Status']]
   for (const g of data.kpi_groups) {
@@ -105,7 +111,7 @@ function FilterBar({ options, draft, setDraft, onApply, onClear, onRefresh, onEx
   )
   return (
     <SectionCard bodyClassName="p-3">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
         <NativeSelect aria-label="Date range" value={draft.days} onChange={set('days')} className="h-8 text-xs">
           {RANGES.map(([v, l]) => (
             <option key={v} value={v}>
@@ -448,7 +454,7 @@ export function OperatorDashboard() {
           <ActionCentre activities={data.activities} managers={data.filters.managers} now={now} />
 
           {data.kpi_groups.map((group) => (
-            <SectionCard key={group.key} title={`${group.label.toUpperCase()} PERFORMANCE`} icon={BarChart3}>
+            <SectionCard key={group.key} title={`${group.label.toUpperCase()} PERFORMANCE`} icon={BarChart3} description={scopeNote(group.key, applied, data.student_count)}>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {group.kpis.map((k) => (
                   <KpiTile key={k.key} kpi={k} updatedAt={data.updated_at} />
@@ -459,19 +465,27 @@ export function OperatorDashboard() {
 
           <div className="grid gap-4 xl:grid-cols-2">
             <SectionCard title="RECRUITMENT FUNNEL" description="Leads captured in the selected period, by furthest stage reached">
-              <FunnelChart steps={data.funnel} />
+              {data.funnel[0].count ? <FunnelChart steps={data.funnel} /> : <EmptyState title="No leads match these filters" />}
             </SectionCard>
             <SectionCard title="RECEIVABLES AGING" description="Outstanding amounts by age">
-              <VerticalBarChart data={data.receivables} labelKey="bucket" valueKey="amount" label="Receivables aging" />
+              {data.receivables.some((r) => r.amount) ? (
+                <VerticalBarChart data={data.receivables} labelKey="bucket" valueKey="amount" label="Receivables aging" />
+              ) : (
+                <EmptyState title="No receivables match these filters" />
+              )}
             </SectionCard>
             <SectionCard title="CASH COLLECTED – TREND" description="Collected per month against the monthly target" className="xl:col-span-2">
-              <AreaTrendChart
-                data={data.cash_collections}
-                valueKey="collected"
-                targetKey="target"
-                label="Cash collected by month"
-                labelFor={(d, long) => formatDate(`${d.month}-15`, long ? 'MMMM yyyy' : 'MMM')}
-              />
+              {data.student_count ? (
+                <AreaTrendChart
+                  data={data.cash_collections}
+                  valueKey="collected"
+                  targetKey="target"
+                  label="Cash collected by month"
+                  labelFor={(d, long) => formatDate(`${d.month}-15`, long ? 'MMMM yyyy' : 'MMM')}
+                />
+              ) : (
+                <EmptyState title="No collections match these filters" />
+              )}
             </SectionCard>
           </div>
 

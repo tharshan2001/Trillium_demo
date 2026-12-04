@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker'
-import { PROGRAMS } from '@/lib/constants'
+import { LEAD_SOURCES, PROGRAMS } from '@/lib/constants'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -7,7 +7,20 @@ const DAY = 24 * HOUR
 /** Healthcare programs that need a long-term care or retirement home placement. */
 const PLACEMENT_PROGRAMS = ['Practical Nursing', 'Personal Support Worker']
 export const CAMPUSES = ['Toronto – Yonge St.', 'Mississauga', 'Brampton']
-export const COHORTS = ['PN-2026-JAN', 'PSW-2026-MAY', 'MOA-2026-MAY', 'ITNA-2026-SEP', 'BA-2026-SEP', 'PSW-2026-SEP']
+/** Running and past cohorts, plus the upcoming ones that are filling for a future intake. */
+export const COHORT_LIST = [
+  { name: 'PN-2026-JAN', program_id: 1, intake_id: null, capacity: 80, size: 78 },
+  { name: 'PSW-2026-MAY', program_id: 2, intake_id: null, capacity: 90, size: 86 },
+  { name: 'MOA-2026-MAY', program_id: 3, intake_id: null, capacity: 70, size: 62 },
+  { name: 'ITNA-2026-SEP', program_id: 5, intake_id: null, capacity: 60, size: 54 },
+  { name: 'BA-2026-SEP', program_id: 6, intake_id: null, capacity: 80, size: 71 },
+  { name: 'PSW-2026-SEP', program_id: 2, intake_id: null, capacity: 90, size: 84 },
+  { name: 'PN-2027-JAN', program_id: 1, intake_id: 1, capacity: 40, size: 33 },
+  { name: 'PSW-2027-MAY', program_id: 2, intake_id: 2, capacity: 40, size: 27 },
+  { name: 'ITNA-2027-SEP', program_id: 5, intake_id: 3, capacity: 30, size: 17 },
+  { name: 'BA-2028-JAN', program_id: 6, intake_id: 4, capacity: 30, size: 9 },
+]
+export const COHORTS = COHORT_LIST.map((c) => c.name)
 export const STUDENT_STATUSES = ['Active', 'On Leave', 'Graduated', 'Withdrawn']
 export const MANAGERS = [
   { user_id: 5, name: 'Michelle Tran', area: 'Admissions' },
@@ -15,6 +28,56 @@ export const MANAGERS = [
   { user_id: 7, name: 'Jason Lee', area: 'Academics' },
   { user_id: 8, name: 'Maria Santos', area: 'Placements' },
 ]
+
+/** Leads carry no campus or manager in this mock, so each one gets a fixed sample value. */
+export const leadCampus = (lead) => CAMPUSES[lead.lead_id % CAMPUSES.length]
+export const leadManager = (lead) => MANAGERS[(lead.lead_id >> 1) % MANAGERS.length].user_id
+
+const RECEIVABLE_AGES = [
+  ['current', 60],
+  ['days_1_30', 18],
+  ['days_31_60', 10],
+  ['days_61_90', 7],
+  ['over_90', 5],
+]
+
+function buildStudents() {
+  const pickStatus = (upcoming) =>
+    upcoming
+      ? 'Active'
+      : faker.helpers.weightedArrayElement([
+          { weight: 80, value: 'Active' },
+          { weight: 5, value: 'On Leave' },
+          { weight: 10, value: 'Graduated' },
+          { weight: 5, value: 'Withdrawn' },
+        ])
+  let id = 0
+  return COHORT_LIST.flatMap((cohort) =>
+    Array.from({ length: cohort.size }, () => {
+      const status = pickStatus(cohort.intake_id)
+      const owes = faker.number.float() < 0.45
+      const attendance = faker.number.int({ min: 70, max: 100 })
+      return {
+        student_id: ++id,
+        cohort: cohort.name,
+        program_id: cohort.program_id,
+        intake_id: cohort.intake_id,
+        campus: faker.helpers.arrayElement(CAMPUSES),
+        manager_id: faker.helpers.arrayElement(MANAGERS).user_id,
+        lead_source_id: faker.helpers.arrayElement(LEAD_SOURCES).source_id,
+        status,
+        previous_status: status === 'Active' && faker.number.float() < 0.05 ? 'On Leave' : status,
+        attendance,
+        previous_attendance: Math.min(100, attendance + faker.number.int({ min: -3, max: 6 })),
+        deposit_paid: faker.number.float() < 0.82,
+        receivable: owes ? faker.number.int({ min: 250, max: 1700 }) : 0,
+        receivable_age: faker.helpers.weightedArrayElement(RECEIVABLE_AGES.map(([value, weight]) => ({ value, weight }))),
+        // Collections for the last 12 months, oldest first, rising over the year.
+        payments: Array.from({ length: 12 }, (_, month) => Math.round(300 + month * 11 + faker.number.int({ min: -70, max: 80 }))),
+      }
+    }),
+  )
+}
 
 /**
  * Sample records for the Management Operator, LMS Manager and Placement Coordinator
@@ -47,17 +110,6 @@ export function buildRoleData(base) {
     related_link: { Finance: '/soon/finance', Admissions: '/leads', Academics: '/soon/students', Placements: '/soon/placements', Compliance: '/soon/reports' }[area],
     notes: [],
     escalated: false,
-  }))
-
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(base)
-    d.setMonth(d.getMonth() - (5 - i), 1)
-    return d.toISOString().slice(0, 7)
-  })
-  const cashCollections = months.map((month, i) => ({
-    month,
-    collected: Math.round(182000 + i * 9400 + faker.number.int({ min: -14000, max: 16000 })),
-    target: 210000,
   }))
 
   const newsItems = [
@@ -152,7 +204,7 @@ export function buildRoleData(base) {
 
   return {
     operator_activities: operatorActivities,
-    operator_cash_collections: cashCollections,
+    operator_students: buildStudents(),
     operator_news: newsItems,
     lms_sessions: lmsSessions,
     lms_at_risk: lmsAtRisk,

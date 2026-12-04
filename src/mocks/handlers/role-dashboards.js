@@ -3,7 +3,7 @@ import { INTAKES, LEAD_SOURCES, PROGRAMS, STAGE_BY_ID } from '@/lib/constants'
 import { getDb, nowIso } from '../db'
 import { fail, readBody, requireUser, route, validationError } from '../http'
 import { notify, userRef } from '../services'
-import { CAMPUSES, COHORTS, MANAGERS, STUDENT_STATUSES } from '../role-data'
+import { CAMPUSES, COHORT_LIST, COHORTS, MANAGERS, STUDENT_STATUSES, leadCampus, leadManager } from '../role-data'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -32,9 +32,10 @@ function highestStage(db) {
 }
 
 function kpi(key, label, value, { target = null, previous = null, format = 'number', higherIsBetter = true, trend = [] } = {}) {
-  const diff = target === null ? null : value - target
-  const onTrack = target === null ? null : higherIsBetter ? value >= target : value <= target
-  const near = target === null ? false : Math.abs(value - target) <= Math.abs(target) * 0.1
+  const comparable = target !== null && value !== null
+  const diff = comparable ? Math.round((value - target) * 10) / 10 : null
+  const onTrack = comparable && (higherIsBetter ? value >= target : value <= target)
+  const near = comparable && Math.abs(value - target) <= Math.abs(target) * 0.1
   return {
     key,
     label,
@@ -44,7 +45,80 @@ function kpi(key, label, value, { target = null, previous = null, format = 'numb
     previous,
     format,
     trend,
-    status: target === null ? 'neutral' : onTrack ? 'on_track' : near ? 'at_risk' : 'off_track',
+    status: !comparable ? 'neutral' : onTrack ? 'on_track' : near ? 'at_risk' : 'off_track',
+  }
+}
+
+const AGE_BUCKETS = [
+  ['current', 'Current'],
+  ['days_1_30', '1–30 days'],
+  ['days_31_60', '31–60 days'],
+  ['days_61_90', '61–90 days'],
+  ['over_90', 'Over 90 days'],
+]
+
+const sum = (rows, value) => rows.reduce((total, row) => total + value(row), 0)
+const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : null)
+const average = (rows, value) => (rows.length ? Math.round((sum(rows, value) / rows.length) * 10) / 10 : null)
+
+/** Student, finance and cohort figures, all worked out from the filtered student records. */
+function studentFigures(students, all, days, nowMs) {
+  const share = all.length ? students.length / all.length : 0
+  const scaled = (target) => Math.round(target * share)
+  const active = students.filter((s) => s.status === 'Active')
+  const enrolled = students.filter((s) => s.status !== 'Withdrawn')
+
+  const monthly = Array.from({ length: 12 }, (_, i) => {
+    const date = new Date(nowMs)
+    date.setMonth(date.getMonth() - (11 - i), 1)
+    return { month: date.toISOString().slice(0, 7), collected: sum(students, (s) => s.payments[i]), target: scaled(210000) }
+  })
+  const shownMonths = days >= 365 ? 12 : days >= 180 ? 6 : 3
+
+  const owed = (list, ...ages) => sum(list.filter((s) => ages.includes(s.receivable_age)), (s) => s.receivable)
+  const over60 = owed(students, 'days_61_90', 'over_90')
+
+  const names = new Set(students.map((s) => s.cohort))
+  const cohorts = COHORT_LIST.filter((c) => names.has(c.name))
+  const upcoming = cohorts.filter((c) => c.intake_id)
+  const upcomingStudents = students.filter((s) => s.intake_id)
+  const running = cohorts.filter((c) => !c.intake_id)
+  const finished = students.filter((s) => ['Graduated', 'Withdrawn'].includes(s.status))
+  const graduated = finished.filter((s) => s.status === 'Graduated')
+
+  const groups = [
+    {
+      key: 'students',
+      label: 'Students',
+      kpis: [
+        kpi('active_students', 'Active students', active.length, { target: scaled(450), previous: students.filter((s) => s.previous_status === 'Active').length }),
+        kpi('retention', 'Retention rate', percent(enrolled.length, students.length), { target: 90, format: 'percent' }),
+        kpi('attendance', 'Average attendance', average(enrolled, (s) => s.attendance), { target: 90, previous: average(enrolled, (s) => s.previous_attendance), format: 'percent' }),
+      ],
+    },
+    {
+      key: 'finance',
+      label: 'Finance',
+      kpis: [
+        kpi('cash_collected', 'Cash collected (month)', monthly.at(-1).collected, { target: scaled(210000), previous: monthly.at(-2).collected, format: 'currency', trend: monthly.slice(-6).map((m) => m.collected) }),
+        kpi('receivables_60', 'Receivables over 60 days', over60, { target: scaled(35000), format: 'currency', higherIsBetter: false }),
+        kpi('deposit_rate', 'Deposit collection rate', percent(students.filter((s) => s.deposit_paid).length, students.length), { target: 85, format: 'percent' }),
+      ],
+    },
+    {
+      key: 'cohorts',
+      label: 'Cohorts',
+      kpis: [
+        kpi('cohort_fill', 'Upcoming cohort fill rate', percent(upcomingStudents.length, sum(upcoming, (c) => c.capacity)), { target: 85, format: 'percent' }),
+        kpi('cohorts_running', 'Cohorts running', running.length, { target: running.length || null }),
+        kpi('graduation', 'Graduation rate', percent(graduated.length, finished.length), { target: 65, format: 'percent' }),
+      ],
+    },
+  ]
+  return {
+    groups,
+    cash_collections: monthly.slice(-shownMonths),
+    receivables: AGE_BUCKETS.map(([key, bucket]) => ({ bucket, amount: owed(students, key) })),
   }
 }
 
@@ -79,13 +153,38 @@ export const roleDashboardHandlers = [
     const days = Number(p.get('days') ?? 30)
     const fromMs = nowMs - days * DAY
     const prevFromMs = fromMs - days * DAY
-    const intake = INTAKES.find((i) => i.intake_id === Number(p.get('intake_id')))
+    const number = (key) => Number(p.get(key)) || null
+    const programId = number('program_id')
+    const sourceId = number('lead_source_id')
+    const managerId = number('manager_id')
+    const intake = INTAKES.find((i) => i.intake_id === number('intake_id'))
+    const cohort = COHORT_LIST.find((c) => c.name === p.get('cohort'))
+    const campus = p.get('campus')
+    const studentStatus = p.get('student_status')
 
-    const matches = (l) =>
-      (!p.get('program_id') || l.program_id === Number(p.get('program_id'))) &&
-      (!p.get('lead_source_id') || l.lead_source_id === Number(p.get('lead_source_id'))) &&
-      (!intake || l.preferred_start_date === intake.start_date)
-    const leads = db.leads.filter(matches)
+    // Prospects have no cohort yet, so a cohort selects the prospects for its program (and intake).
+    const cohortIntake = cohort && INTAKES.find((i) => i.intake_id === cohort.intake_id)
+    const leads = db.leads.filter(
+      (l) =>
+        (!programId || l.program_id === programId) &&
+        (!sourceId || l.lead_source_id === sourceId) &&
+        (!intake || l.preferred_start_date === intake.start_date) &&
+        (!cohort || (l.program_id === cohort.program_id && (!cohortIntake || l.preferred_start_date === cohortIntake.start_date))) &&
+        (!campus || leadCampus(l) === campus) &&
+        (!managerId || leadManager(l) === managerId),
+    )
+    const students = db.operator_students.filter(
+      (s) =>
+        (!programId || s.program_id === programId) &&
+        (!sourceId || s.lead_source_id === sourceId) &&
+        (!intake || s.intake_id === intake.intake_id) &&
+        (!cohort || s.cohort === cohort.name) &&
+        (!campus || s.campus === campus) &&
+        (!managerId || s.manager_id === managerId) &&
+        (!studentStatus || s.status === studentStatus),
+    )
+    const figures = studentFigures(students, db.operator_students, days, nowMs)
+    const leadShare = db.leads.length ? leads.length / db.leads.length : 0
     const inPeriod = leads.filter((l) => Date.parse(l.created_at) >= fromMs)
     const inPrev = leads.filter((l) => Date.parse(l.created_at) >= prevFromMs && Date.parse(l.created_at) < fromMs)
     const best = highestStage(db)
@@ -98,51 +197,20 @@ export const roleDashboardHandlers = [
       return leads.filter((l) => Date.parse(l.created_at) > end - 7 * DAY && Date.parse(l.created_at) <= end).length
     })
 
-    const cash = db.operator_cash_collections
-    const lastCash = cash.at(-1)
-    const prevCash = cash.at(-2)
-
     const groups = [
       {
         key: 'recruitment',
         label: 'Recruitment',
         kpis: [
-          kpi('new_leads', 'New leads', inPeriod.length, { target: Math.round(days * 1.1), previous: inPrev.length, trend: weekly }),
-          kpi('applications', 'Applications submitted', reached(inPeriod, 6), { target: Math.round(days * 0.25), previous: reached(inPrev, 6) }),
-          kpi('enrolments', 'Enrolments', reached(inPeriod, 9), { target: Math.round(days * 0.12), previous: reached(inPrev, 9) }),
+          kpi('new_leads', 'New leads', inPeriod.length, { target: Math.round(days * 1.1 * leadShare), previous: inPrev.length, trend: weekly }),
+          kpi('applications', 'Applications submitted', reached(inPeriod, 6), { target: Math.round(days * 0.25 * leadShare), previous: reached(inPrev, 6) }),
+          kpi('enrolments', 'Enrolments', reached(inPeriod, 9), { target: Math.round(days * 0.12 * leadShare), previous: reached(inPrev, 9) }),
           kpi('conversion', 'Lead-to-enrolment rate', conversion(inPeriod), { target: 12, previous: conversion(inPrev), format: 'percent' }),
         ],
       },
-      {
-        key: 'students',
-        label: 'Students',
-        kpis: [
-          kpi('active_students', 'Active students', 412, { target: 450, previous: 396, trend: [371, 380, 384, 391, 396, 401, 408, 412] }),
-          kpi('retention', 'Retention rate', 91.4, { target: 90, previous: 90.2, format: 'percent' }),
-          kpi('attendance', 'Average attendance', 86.7, { target: 90, previous: 88.1, format: 'percent' }),
-        ],
-      },
-      {
-        key: 'finance',
-        label: 'Finance',
-        kpis: [
-          kpi('cash_collected', 'Cash collected (month)', lastCash.collected, { target: lastCash.target, previous: prevCash.collected, format: 'currency', trend: cash.map((c) => c.collected) }),
-          kpi('receivables_60', 'Receivables over 60 days', 48250, { target: 35000, previous: 41200, format: 'currency', higherIsBetter: false }),
-          kpi('deposit_rate', 'Deposit collection rate', 82, { target: 85, previous: 79, format: 'percent' }),
-        ],
-      },
-      {
-        key: 'cohorts',
-        label: 'Cohorts',
-        kpis: [
-          kpi('cohort_fill', 'Upcoming cohort fill rate', 74, { target: 85, previous: 69, format: 'percent' }),
-          kpi('cohorts_running', 'Cohorts running', 14, { target: 14, previous: 13 }),
-          kpi('graduation', 'Graduation rate', 88, { target: 85, previous: 86, format: 'percent' }),
-        ],
-      },
+      ...figures.groups,
     ]
 
-    const managerId = Number(p.get('manager_id')) || null
     const activities = db.operator_activities
       .filter((a) => !managerId || a.responsible_id === managerId)
       .map((a) => serializeActivity(a, user))
@@ -162,14 +230,9 @@ export const roleDashboardHandlers = [
       },
       kpi_groups: groups,
       funnel: FUNNEL.map(([label, order]) => ({ label, count: reached(inPeriod, order) })),
-      cash_collections: cash,
-      receivables: [
-        { bucket: 'Current', amount: 126400 },
-        { bucket: '1–30 days', amount: 38900 },
-        { bucket: '31–60 days', amount: 21700 },
-        { bucket: '61–90 days', amount: 27400 },
-        { bucket: 'Over 90 days', amount: 20850 },
-      ],
+      student_count: students.length,
+      cash_collections: figures.cash_collections,
+      receivables: figures.receivables,
       activities,
       quick_links: [
         { key: 'students', label: 'Students & Cohorts', to: '/soon/students', alerts: db.lms_at_risk.filter((r) => r.risk_level === 'High').length, alert_label: 'high-risk learners' },
