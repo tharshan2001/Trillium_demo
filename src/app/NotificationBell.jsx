@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 
 const ICONS = { info: Info, warning: AlertTriangle, urgent: BellRing }
 
-export function NotificationBell() {
+export function NotificationBell({ className }) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const { now } = useClock()
@@ -35,10 +35,10 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
+        <Button variant="ghost" size="icon" className={cn('relative', className)} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
           <Bell className="size-5" />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-white ring-1 ring-white/60">
               {unread > 99 ? '99+' : unread}
             </span>
           )}

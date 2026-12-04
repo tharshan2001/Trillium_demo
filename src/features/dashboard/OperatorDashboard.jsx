@@ -1,24 +1,36 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  BarChart3,
+  Bell,
   Bookmark,
-  CheckCircle2,
+  Check,
+  ChevronDown,
   ChevronRight,
-  ClipboardCheck,
+  Circle,
+  CircleAlert,
+  CircleArrowUp,
+  CircleDot,
   Download,
+  ExternalLink,
   Filter,
   GraduationCap,
+  Info,
   Landmark,
+  ListPlus,
+  Mail,
   MessageSquare,
   Newspaper,
+  Phone,
   Plus,
   RefreshCw,
+  Share2,
   ShieldCheck,
+  Sparkles,
   StickyNote,
+  TrendingDown,
+  TrendingUp,
   TriangleAlert,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react'
@@ -27,12 +39,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Pill, PriorityBadge, StatusPill } from '@/components/common/badges'
+import { Pill, StatusPill } from '@/components/common/badges'
 import { CharCounterTextarea, Field, NativeSelect } from '@/components/common/form'
 import { EmptyState, ErrorBlock, LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
-import { formatDate, formatDateTime, formatRelative, greeting, fromDateTimeInput } from '@/lib/format'
+import { formatDate, formatRelative, formatTime, fromDateTimeInput } from '@/lib/format'
 import { useApiMutation, useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { AreaTrendChart, FunnelChart, Sparkline, VerticalBarChart, formatValue } from './parts'
@@ -46,12 +58,22 @@ const RANGES = [
   ['365', 'Last 12 months'],
 ]
 const STATUS_META = {
-  on_track: { label: 'On track', tone: 'green', icon: CheckCircle2 },
-  at_risk: { label: 'At risk', tone: 'yellow', icon: TriangleAlert },
-  off_track: { label: 'Off track', tone: 'red', icon: TriangleAlert },
-  neutral: { label: 'No target', tone: 'neutral', icon: null },
+  on_track: { label: 'On Target', tone: 'green', text: 'text-emerald-700' },
+  at_risk: { label: 'Attention Required', tone: 'yellow', text: 'text-brand-700' },
+  off_track: { label: 'Critical', tone: 'red', text: 'text-brand-700' },
+  neutral: { label: 'No target', tone: 'neutral', text: '' },
 }
+const LOWER_IS_BETTER = ['at_risk', 'outstanding', 'below_minimum']
+const AGING_COLORS = ['#6b7078', '#b57b0c', '#d4621d', '#c8102e', '#8e0b21']
 const QUICK_ICONS = { students: GraduationCap, finance: Landmark, placements: Users, reports: ShieldCheck }
+
+function PanelLink({ to, children }) {
+  return (
+    <Link to={to} className="text-xs font-semibold text-brand-600 hover:underline">
+      {children} →
+    </Link>
+  )
+}
 
 function loadSavedView() {
   try {
@@ -91,115 +113,176 @@ function exportKpis(data) {
   URL.revokeObjectURL(url)
 }
 
-function FilterBar({ options, draft, setDraft, onApply, onClear, onRefresh, onExport, onSave, refreshing }) {
+function FilterBar({ options, draft, setDraft, onApply, onClear, onRefresh, onExport, onSave, refreshing, refreshedAt }) {
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }))
-  const select = (key, label, items, valueKey, labelKey) => (
-    <NativeSelect aria-label={label} value={draft[key]} onChange={set(key)} className="h-8 text-xs">
-      <option value="">{label}</option>
-      {items.map((item) =>
-        typeof item === 'string' ? (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ) : (
-          <option key={item[valueKey]} value={item[valueKey]}>
-            {item[labelKey]}
-          </option>
-        ),
-      )}
-    </NativeSelect>
+  const field = (label, value, onChange, children) => (
+    <label className="grid gap-1">
+      <span className="text-[11px] tracking-wide text-muted-foreground uppercase">{label}</span>
+      <NativeSelect aria-label={label} value={value} onChange={onChange} className="h-9 text-xs">
+        {children}
+      </NativeSelect>
+    </label>
   )
+  const options_ = (items, valueKey, labelKey) =>
+    items.map((item) =>
+      typeof item === 'string' ? (
+        <option key={item} value={item}>
+          {item}
+        </option>
+      ) : (
+        <option key={item[valueKey]} value={item[valueKey]}>
+          {item[labelKey]}
+        </option>
+      ),
+    )
+  const group = draft.intake_id ? `intake:${draft.intake_id}` : draft.cohort ? `cohort:${draft.cohort}` : ''
+  const setGroup = (e) => {
+    const [kind, ...rest] = e.target.value.split(':')
+    const id = rest.join(':')
+    setDraft((d) => ({ ...d, intake_id: kind === 'intake' ? id : '', cohort: kind === 'cohort' ? id : '' }))
+  }
   return (
-    <SectionCard bodyClassName="p-3">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
-        <NativeSelect aria-label="Date range" value={draft.days} onChange={set('days')} className="h-8 text-xs">
-          {RANGES.map(([v, l]) => (
+    <div className="rounded-xl border bg-card p-4 shadow-xs 2xl:sticky 2xl:top-0 2xl:z-20">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
+        {field(
+          'Date range',
+          draft.days,
+          set('days'),
+          RANGES.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
             </option>
-          ))}
-        </NativeSelect>
-        {select('program_id', 'All programs', options.programs, 'program_id', 'name')}
-        {select('intake_id', 'All intakes', options.intakes, 'intake_id', 'name')}
-        {select('cohort', 'All cohorts', options.cohorts)}
-        {select('campus', 'All campuses', options.campuses)}
-        {select('student_status', 'All student statuses', options.student_statuses)}
-        {select('lead_source_id', 'All recruitment sources', options.lead_sources, 'source_id', 'source_name')}
-        {select('manager_id', 'All managers', options.managers, 'user_id', 'name')}
+          )),
+        )}
+        {field('Program', draft.program_id, set('program_id'), [
+          <option key="all" value="">
+            All programs
+          </option>,
+          ...options_(options.programs, 'program_id', 'name'),
+        ])}
+        {field('Cohort or intake', group, setGroup, [
+          <option key="all" value="">
+            All cohorts
+          </option>,
+          <optgroup key="cohorts" label="Cohorts">
+            {options.cohorts.map((c) => (
+              <option key={c} value={`cohort:${c}`}>
+                {c}
+              </option>
+            ))}
+          </optgroup>,
+          <optgroup key="intakes" label="Intakes">
+            {options.intakes.map((i) => (
+              <option key={i.intake_id} value={`intake:${i.intake_id}`}>
+                {i.name}
+              </option>
+            ))}
+          </optgroup>,
+        ])}
+        {field('Campus', draft.campus, set('campus'), [
+          <option key="all" value="">
+            All campuses
+          </option>,
+          ...options_(options.campuses),
+        ])}
+        {field('Student status', draft.student_status, set('student_status'), [
+          <option key="all" value="">
+            All statuses
+          </option>,
+          ...options_(options.student_statuses),
+        ])}
+        {field('Recruitment source', draft.lead_source_id, set('lead_source_id'), [
+          <option key="all" value="">
+            All sources
+          </option>,
+          ...options_(options.lead_sources, 'source_id', 'source_name'),
+        ])}
+        {field('Assigned manager', draft.manager_id, set('manager_id'), [
+          <option key="all" value="">
+            All managers
+          </option>,
+          ...options_(options.managers, 'user_id', 'name'),
+        ])}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={onApply}>
-          <Filter /> Apply Filters
+          <Filter /> Apply filters
         </Button>
         <Button size="sm" variant="outline" onClick={onClear}>
-          <X /> Clear Filters
+          <X /> Clear filters
         </Button>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={onRefresh} disabled={refreshing}>
-            <RefreshCw className={cn(refreshing && 'animate-spin')} /> Refresh
-          </Button>
-          <Button size="sm" variant="outline" onClick={onExport}>
-            <Download /> Export
-          </Button>
-          <Button size="sm" variant="outline" onClick={onSave}>
-            <Bookmark /> Save View
-          </Button>
-        </div>
+        <Button size="sm" variant="outline" onClick={onRefresh} disabled={refreshing}>
+          <RefreshCw className={cn(refreshing && 'animate-spin')} /> Refresh
+        </Button>
+        <Button size="sm" variant="outline" onClick={onExport}>
+          <Download /> Export
+        </Button>
+        <Button size="sm" variant="outline" onClick={onSave}>
+          <Bookmark /> Save view
+        </Button>
+        <span className="ml-auto text-xs text-muted-foreground">Last refreshed {formatDate(refreshedAt, 'HH:mm')}</span>
       </div>
-    </SectionCard>
+    </div>
   )
 }
 
-function KpiTile({ kpi, updatedAt }) {
+function KpiTile({ kpi, updatedAt, to }) {
   const meta = STATUS_META[kpi.status]
-  const delta = kpi.previous === null ? null : kpi.value - kpi.previous
-  const deltaGood = delta === null ? null : (kpi.key === 'receivables_60' ? delta <= 0 : delta >= 0)
-  const fmt = kpi.format === 'currency' ? 'compact-currency' : kpi.format
+  const delta = kpi.previous === null || kpi.value === null ? null : kpi.value - kpi.previous
+  const good = delta === null ? true : LOWER_IS_BETTER.includes(kpi.key) ? delta <= 0 : delta >= 0
+  const change = delta !== null && kpi.previous ? Math.round(Math.abs(delta / kpi.previous) * 100) : null
+  const tone = good ? 'text-emerald-700' : 'text-brand-700'
+  const trend = kpi.trend?.length ? kpi.trend : delta === null ? [] : [kpi.previous, (kpi.previous + kpi.value) / 2, kpi.value]
   return (
-    <div className="flex flex-col rounded-lg border p-3">
+    <div className="flex flex-col rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
-        <Pill tone={meta.tone} className="normal-case">
-          {meta.icon && <meta.icon className="size-3" />} {meta.label}
+        <p className="text-xs tracking-wide text-muted-foreground uppercase">{kpi.label}</p>
+        <span title={meta.label} className="text-muted-foreground">
+          <Info className="size-4" aria-hidden />
+        </span>
+      </div>
+      <div className="mt-1 flex items-baseline justify-between gap-2">
+        <p className="text-3xl font-bold tabular-nums">{formatValue(kpi.value, kpi.format)}</p>
+        {change !== null && (
+          <span className={cn('flex items-center gap-0.5 text-xs font-semibold', tone)}>
+            {delta >= 0 ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}
+            {change}%<span className="sr-only">{delta >= 0 ? ' up' : ' down'} on the previous period</span>
+          </span>
+        )}
+      </div>
+      <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+        <span>{kpi.target === null ? 'No target set' : `Target ${formatValue(kpi.target, kpi.format)}`}</span>
+        {kpi.difference !== null && (
+          <span className={cn('font-semibold', meta.text)}>
+            {kpi.difference > 0 ? '+' : ''}
+            {formatValue(kpi.difference, kpi.format)}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">Last period {formatValue(kpi.previous, kpi.format)}</p>
+      <div className="mt-1 flex min-h-7 items-end justify-between gap-2">
+        <Sparkline values={trend} good={good} />
+        <span className="text-[11px] text-muted-foreground">Updated {formatTime(updatedAt)}</span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
+        <Pill tone={meta.tone} className="h-6 normal-case">
+          <span className="size-1.5 rounded-full bg-current" /> {meta.label}
         </Pill>
+        {to && (
+          <Link to={to} className="text-xs font-semibold text-brand-600 hover:underline">
+            View records →
+          </Link>
+        )}
       </div>
-      <div className="mt-1 flex items-end justify-between gap-2">
-        <p className="text-2xl font-bold tabular-nums">{formatValue(kpi.value, fmt)}</p>
-        <Sparkline values={kpi.trend} />
-      </div>
-      <dl className="mt-2 grid grid-cols-3 gap-1 text-[11px]">
-        <div>
-          <dt className="text-muted-foreground">Target</dt>
-          <dd className="font-medium tabular-nums">{formatValue(kpi.target, fmt)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">vs target</dt>
-          <dd className="font-medium tabular-nums">
-            {kpi.difference === null ? '—' : `${kpi.difference > 0 ? '+' : ''}${formatValue(kpi.difference, fmt)}`}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Prev. period</dt>
-          <dd className="flex items-center gap-0.5 font-medium tabular-nums">
-            {formatValue(kpi.previous, fmt)}
-            {delta !== null && delta !== 0 && (
-              <span className={cn('inline-flex', deltaGood ? 'text-emerald-600' : 'text-red-600')} aria-label={delta > 0 ? 'Up' : 'Down'}>
-                {delta > 0 ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
-              </span>
-            )}
-          </dd>
-        </div>
-      </dl>
-      <p className="mt-2 text-[10px] text-muted-foreground">Updated {formatDateTime(updatedAt)}</p>
     </div>
   )
 }
 
 function ActivityDialog({ state, managers, onClose }) {
-  const { mode, activity } = state ?? {}
+  const { mode, activity, channel, initial } = state ?? {}
   const [text, setText] = useState('')
   const [recipient, setRecipient] = useState('')
-  const [form, setForm] = useState({ description: '', responsible_id: '', priority: 'Normal', due_at: '' })
+  const [form, setForm] = useState({ description: initial ?? '', responsible_id: '', priority: 'Normal', due_at: '' })
   const [errors, setErrors] = useState({})
   const done = () => {
     setText('')
@@ -211,14 +294,15 @@ function ActivityDialog({ state, managers, onClose }) {
   const opts = { onSuccess: done, onError: (e) => e.status === 422 && setErrors(e.errors ?? {}) }
   const act = useApiMutation(({ id, action, body }) => api.post(`/dashboard/operator/activities/${id}/${action}`, body), {
     ...opts,
-    success: (_, v) => ({ notes: 'Note added', escalate: 'Activity escalated', contact: 'Message sent' })[v.action],
+    success: (_, v) => ({ notes: 'Note added', escalate: 'Activity escalated', contact: 'Message recorded', assign: 'Activity reassigned' })[v.action],
   })
   const create = useApiMutation((body) => api.post('/dashboard/operator/activities', body), { ...opts, success: 'Activity assigned' })
 
   const titles = {
     notes: ['Add note', activity?.description],
     escalate: ['Escalate activity', 'The escalation is sent to senior management and the priority becomes Critical.'],
-    contact: ['Contact', 'Send a message about this activity. It is also recorded in the activity notes.'],
+    contact: [channel ?? 'Contact', 'Record a message about this activity. It is added to the activity notes; nothing is sent outside the portal.'],
+    reassign: ['Assign activity', activity?.title],
     assign: ['Assign a task', 'Create an activity for yourself or another manager.'],
   }
   const [title, description] = titles[mode] ?? ['', '']
@@ -228,7 +312,9 @@ function ActivityDialog({ state, managers, onClose }) {
     if (mode === 'assign') {
       create.mutate({ ...form, due_at: form.due_at ? fromDateTimeInput(form.due_at) : '' })
     } else if (mode === 'contact') {
-      act.mutate({ id: activity.activity_id, action: 'contact', body: { recipient_id: recipient, message: text } })
+      act.mutate({ id: activity.activity_id, action: 'contact', body: { recipient_id: recipient, message: channel ? `${channel}: ${text}` : text } })
+    } else if (mode === 'reassign') {
+      act.mutate({ id: activity.activity_id, action: 'assign', body: { responsible_id: recipient } })
     } else {
       act.mutate({ id: activity.activity_id, action: mode, body: mode === 'notes' ? { note: text } : { reason: text } })
     }
@@ -271,6 +357,19 @@ function ActivityDialog({ state, managers, onClose }) {
                 </Field>
               </div>
             </>
+          ) : mode === 'reassign' ? (
+            <Field label="Assign to" htmlFor="act_next" required error={errors.responsible_id}>
+              <NativeSelect id="act_next" value={recipient} onChange={(e) => setRecipient(e.target.value)} invalid={!!errors.responsible_id}>
+                <option value="">Select manager…</option>
+                {managers
+                  .filter((m) => m.user_id !== activity?.responsible_id)
+                  .map((m) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.name} ({m.area})
+                    </option>
+                  ))}
+              </NativeSelect>
+            </Field>
           ) : (
             <>
               {mode === 'contact' && (
@@ -300,7 +399,7 @@ function ActivityDialog({ state, managers, onClose }) {
               Cancel
             </Button>
             <Button type="submit" disabled={pending} variant={mode === 'escalate' ? 'destructive' : 'default'}>
-              {{ notes: 'Add note', escalate: 'Escalate', contact: 'Send', assign: 'Assign' }[mode]}
+              {{ notes: 'Add note', escalate: 'Escalate', contact: 'Record', assign: 'Assign', reassign: 'Assign' }[mode]}
             </Button>
           </DialogFooter>
         </form>
@@ -309,93 +408,239 @@ function ActivityDialog({ state, managers, onClose }) {
   )
 }
 
-function ActionCentre({ activities, managers, now }) {
-  const [dialog, setDialog] = useState(null)
-  const [expanded, setExpanded] = useState(null)
+const PRIORITY_META = {
+  Critical: { icon: CircleAlert, tone: 'red', color: 'text-brand-700' },
+  High: { icon: TriangleAlert, tone: 'yellow', color: 'text-amber-600' },
+  Normal: { icon: CircleDot, tone: 'gray', color: 'text-muted-foreground' },
+  Low: { icon: Circle, tone: 'gray', color: 'text-muted-foreground' },
+}
+
+function ActivityRow({ activity: a, open, onToggle, onAction, onComplete, busy, now }) {
+  const meta = PRIORITY_META[a.priority]
+  const done = a.status === 'Completed'
+  return (
+    <li className={cn('border-l-4 border-l-transparent px-4 py-3', open && 'border-l-brand-700', done && 'opacity-60')}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-start gap-3 text-left">
+        <meta.icon className={cn('mt-0.5 size-4.5 shrink-0', meta.color)} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={cn('text-sm font-semibold', done && 'line-through')}>{a.title}</span>
+            <Pill tone={meta.tone} className="normal-case">
+              {a.priority}
+            </Pill>
+            {a.escalated && <StatusPill status="Escalated" />}
+            <span className="text-xs text-muted-foreground">{a.category}</span>
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {a.related} · Assigned {a.responsible?.name} · <span className={cn(a.is_overdue && 'font-semibold text-brand-600')}>Due {formatDate(a.due_at)}</span> · {a.status}
+          </span>
+        </span>
+        {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
+      </button>
+      {open && (
+        <div className="mt-2 ml-7 grid gap-2">
+          <p className="text-[13px]">{a.description}</p>
+          {a.notes.map((n, i) => (
+            <div key={i} className="rounded-lg bg-muted/60 px-3 py-2">
+              <p className="text-[13px]">{n.note}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {n.author?.name} · {formatRelative(n.at, now)}
+              </p>
+            </div>
+          ))}
+          {!a.can_edit && <p className="text-xs text-muted-foreground italic">You have view access only — actions on this item belong to {a.responsible?.name}.</p>}
+          {a.can_edit && !done && (
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" variant="outline" onClick={() => onAction('reassign')}>
+                <UserPlus /> Assign
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onAction('notes')}>
+                <StickyNote /> Add note
+              </Button>
+              {[
+                ['Call', Phone],
+                ['Email', Mail],
+                ['Send SMS', MessageSquare],
+              ].map(([channel, Icon]) => (
+                <Button key={channel} size="sm" variant="outline" onClick={() => onAction('contact', channel)}>
+                  <Icon /> {channel}
+                </Button>
+              ))}
+              <Button size="sm" variant="outline" onClick={() => onAction('escalate')} disabled={a.escalated}>
+                <CircleArrowUp /> Escalate
+              </Button>
+              <Button size="sm" onClick={onComplete} disabled={busy}>
+                <Check /> Mark completed
+              </Button>
+            </div>
+          )}
+          {a.related_link && (
+            <Link to={a.related_link} className="justify-self-start text-xs font-semibold text-brand-600 hover:underline">
+              Open record →
+            </Link>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function ActivityQueue({ title, description, activities, onDialog, now, emptyTitle, actions }) {
+  const [priority, setPriority] = useState('All')
+  const [expanded, setExpanded] = useState(undefined)
   const complete = useApiMutation((id) => api.post(`/dashboard/operator/activities/${id}/complete`), { success: 'Activity completed' })
-  const open = activities.filter((a) => a.status !== 'Completed').length
+  const openItems = activities.filter((a) => a.status !== 'Completed')
+  const count = (p) => (p === 'All' ? openItems.length : openItems.filter((a) => a.priority === p).length)
+  const order = Object.keys(PRIORITY_META)
+  const rows = activities
+    .filter((a) => priority === 'All' || a.priority === priority)
+    .sort((a, b) => Number(a.status === 'Completed') - Number(b.status === 'Completed') || order.indexOf(a.priority) - order.indexOf(b.priority))
+  const openId = expanded === undefined ? rows[0]?.activity_id : expanded
 
   return (
-    <SectionCard
-      title="TODAY'S ACTION CENTRE"
-      icon={ClipboardCheck}
-      description={`${open} open · other managers' activities are view-only`}
-      actions={
-        <Button size="sm" onClick={() => setDialog({ mode: 'assign' })}>
-          <Plus /> Assign Task
-        </Button>
-      }
-      bodyClassName="p-0"
-    >
-      {activities.length ? (
+    <section className="rounded-xl border bg-card shadow-xs">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {['All', ...order].map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={priority === p}
+              onClick={() => {
+                setPriority(p)
+                setExpanded(undefined)
+              }}
+              className={cn('rounded-full bg-muted px-3 py-1 text-xs font-semibold', p === 'Critical' && 'bg-red-50 text-red-800', p === 'High' && 'bg-amber-50 text-amber-800', priority === p && 'bg-foreground text-white')}
+            >
+              {p} ({count(p)})
+            </button>
+          ))}
+          {actions}
+        </div>
+      </header>
+      {rows.length ? (
         <ul className="divide-y">
-          {activities.map((a) => {
-            const done = a.status === 'Completed'
-            return (
-              <li key={a.activity_id} className={cn('px-4 py-3', done && 'opacity-60')}>
-                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                  <div className="min-w-0 flex-1 basis-64">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <PriorityBadge priority={a.priority} />
-                      <StatusPill status={done ? 'Completed' : a.is_overdue ? 'Overdue' : a.status} />
-                      {a.escalated && <StatusPill status="Escalated" />}
-                      {!a.can_edit && <Pill tone="gray">View only</Pill>}
-                    </div>
-                    <p className={cn('mt-1 text-[13px] font-medium', done && 'line-through')}>{a.description}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {a.responsible?.name} · {a.area} · Due {formatDate(a.due_at)} ({formatRelative(a.due_at, now)})
-                      {a.related_link && (
-                        <>
-                          {' · '}
-                          <Link to={a.related_link} className="font-semibold text-brand-600 hover:underline">
-                            Open record
-                          </Link>
-                        </>
-                      )}
-                      {a.notes.length > 0 && (
-                        <>
-                          {' · '}
-                          <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setExpanded(expanded === a.activity_id ? null : a.activity_id)}>
-                            {a.notes.length} note{a.notes.length > 1 ? 's' : ''}
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {a.can_edit && !done && (
-                    <div className="flex flex-wrap gap-1.5">
-                      <Button size="xs" variant="outline" onClick={() => setDialog({ mode: 'notes', activity: a })}>
-                        <StickyNote /> Note
-                      </Button>
-                      <Button size="xs" variant="outline" onClick={() => setDialog({ mode: 'contact', activity: a })}>
-                        <MessageSquare /> Contact
-                      </Button>
-                      <Button size="xs" variant="outline" onClick={() => setDialog({ mode: 'escalate', activity: a })} disabled={a.escalated}>
-                        <TriangleAlert /> Escalate
-                      </Button>
-                      <Button size="xs" onClick={() => complete.mutate(a.activity_id)} disabled={complete.isPending}>
-                        Complete
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {expanded === a.activity_id && (
-                  <ul className="mt-2 grid gap-1 rounded-lg bg-muted/50 p-2 text-xs">
-                    {a.notes.map((n, i) => (
-                      <li key={i}>
-                        <span className="font-medium">{n.author?.name}</span> <span className="text-muted-foreground">({formatRelative(n.at, now)})</span>: {n.note}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
+          {rows.map((a) => (
+            <ActivityRow
+              key={a.activity_id}
+              activity={a}
+              now={now}
+              open={openId === a.activity_id}
+              onToggle={() => setExpanded(openId === a.activity_id ? null : a.activity_id)}
+              onAction={(mode, channel) => onDialog({ mode, activity: a, channel })}
+              onComplete={() => complete.mutate(a.activity_id)}
+              busy={complete.isPending}
+            />
+          ))}
         </ul>
       ) : (
-        <EmptyState title="No activities for this manager" />
+        <EmptyState title={emptyTitle} />
       )}
-      <ActivityDialog key={dialog ? `${dialog.mode}-${dialog.activity?.activity_id ?? 'new'}` : 'closed'} state={dialog} managers={managers} onClose={() => setDialog(null)} />
+    </section>
+  )
+}
+
+function ActionCentre({ activities, managers, now, user }) {
+  const [dialog, setDialog] = useState(null)
+  const mine = activities.filter((a) => a.can_edit)
+  const others = activities.filter((a) => !a.can_edit)
+  const owners = [...new Set(others.map((a) => a.responsible?.name))]
+
+  return (
+    <>
+      <ActivityQueue
+        title={`Today's Action Centre — ${user.name}`}
+        description="Your personalized list. Completed items stay in audit history."
+        activities={mine}
+        now={now}
+        onDialog={setDialog}
+        emptyTitle="You have no activities for these filters"
+        actions={
+          <Button size="sm" variant="outline" onClick={() => setDialog({ mode: 'assign' })}>
+            <Plus /> New task
+          </Button>
+        }
+      />
+      {others.length > 0 && (
+        <ActivityQueue
+          title={`${owners.length === 1 ? `${owners[0]}'s queue` : "Other managers' queues"} — view only`}
+          description="Cross-visibility: you can see these items but cannot act on them."
+          activities={others}
+          now={now}
+          onDialog={setDialog}
+          emptyTitle="Nothing in this queue"
+        />
+      )}
+      <ActivityDialog key={dialog ? `${dialog.mode}-${dialog.channel ?? ''}-${dialog.activity?.activity_id ?? 'new'}` : 'closed'} state={dialog} managers={managers} onClose={() => setDialog(null)} />
+    </>
+  )
+}
+
+function NewsPanel({ items, now, onTask }) {
+  const [saved, setSaved] = useState([])
+  const [followed, setFollowed] = useState([])
+  const [dismissed, setDismissed] = useState([])
+  const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
+  const share = async (item) => {
+    try {
+      await navigator.clipboard.writeText(`${item.title} (${item.source})`)
+      toast.success('Headline copied')
+    } catch {
+      toast.error('Could not copy the headline')
+    }
+  }
+  const visible = items.filter((n) => !dismissed.includes(n.id))
+  return (
+    <SectionCard title="News and Intelligence" icon={Newspaper} description="Sample feed – requirements are defined in the separate AI Management SRS">
+      {visible.length ? (
+        <ul className="grid gap-3">
+          {visible.map((n) => (
+            <li key={n.id} className="flex gap-3 rounded-lg border p-3">
+              <span className="h-6 rounded bg-brand-50 px-2 text-xs leading-6 font-semibold text-brand-700" title="Relevance score">
+                {n.score}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{n.title}</p>
+                <p className="flex items-start gap-1 text-xs text-muted-foreground">
+                  <Sparkles className="mt-0.5 size-3 shrink-0 text-brand-600" /> AI summary — {n.summary}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {n.source} · {formatRelative(n.published_at, now)} · {n.region} · {n.category}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  AI assessment: may affect {n.affects} · {n.sources} sources
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <Button size="xs" variant="outline" aria-pressed={saved.includes(n.id)} onClick={() => toggle(saved, setSaved, n.id)}>
+                    <Bookmark /> {saved.includes(n.id) ? 'Saved' : 'Save'}
+                  </Button>
+                  <Button size="xs" variant="outline" onClick={() => setDismissed([...dismissed, n.id])}>
+                    <X /> Dismiss
+                  </Button>
+                  <Button size="xs" variant="outline" onClick={() => share(n)}>
+                    <Share2 /> Share
+                  </Button>
+                  <Button size="xs" variant="outline" onClick={() => onTask(n)}>
+                    <ListPlus /> Create task
+                  </Button>
+                  <Button size="xs" variant="outline" aria-pressed={followed.includes(n.id)} onClick={() => toggle(followed, setFollowed, n.id)}>
+                    <Bell /> {followed.includes(n.id) ? 'Following' : 'Follow topic'}
+                  </Button>
+                  <Button size="xs" variant="ghost" onClick={() => toast.info('This is a sample item with no source link.')}>
+                    <ExternalLink /> Original
+                  </Button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="No more news items" />
+      )}
     </SectionCard>
   )
 }
@@ -405,6 +650,7 @@ export function OperatorDashboard() {
   const { user } = useAuth()
   const { now } = useClock()
   const [draft, setDraft] = useState(loadSavedView)
+  const [newsTask, setNewsTask] = useState(null)
   const [applied, setApplied] = useState(draft)
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['dashboard', 'operator', applied],
@@ -425,12 +671,8 @@ export function OperatorDashboard() {
   return (
     <>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">
-          {greeting(now)}, {user.name}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Executive Dashboard · Trillium Group institutional overview · {formatDate(now, 'EEEE, MMMM d, yyyy')}
-        </p>
+        <h1 className="text-2xl font-bold">Executive Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Operations and Student Services — shared view across Trillium Group · {formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
       </div>
 
       {isLoading ? (
@@ -449,87 +691,61 @@ export function OperatorDashboard() {
             onExport={() => exportKpis(data)}
             onSave={save}
             refreshing={isFetching}
+            refreshedAt={data.updated_at}
           />
 
-          <ActionCentre activities={data.activities} managers={data.filters.managers} now={now} />
+          <ActionCentre activities={data.activities} managers={data.filters.managers} now={now} user={user} />
 
           {data.kpi_groups.map((group) => (
-            <SectionCard key={group.key} title={`${group.label.toUpperCase()} PERFORMANCE`} icon={BarChart3} description={scopeNote(group.key, applied, data.student_count)}>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <section key={group.key}>
+              <h2 className="text-sm font-bold tracking-wide uppercase">{group.label}</h2>
+              <p className="mb-2 text-xs text-muted-foreground">{scopeNote(group.key, applied, data.student_count)}</p>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {group.kpis.map((k) => (
-                  <KpiTile key={k.key} kpi={k} updatedAt={data.updated_at} />
+                  <KpiTile key={k.key} kpi={k} updatedAt={data.updated_at} to={group.key === 'recruitment' ? '/leads' : undefined} />
                 ))}
               </div>
-            </SectionCard>
+            </section>
           ))}
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <SectionCard title="RECRUITMENT FUNNEL" description="Leads captured in the selected period, by furthest stage reached">
+            <SectionCard title="Recruitment Funnel" actions={<PanelLink to="/pipeline">Open pipeline</PanelLink>}>
               {data.funnel[0].count ? <FunnelChart steps={data.funnel} /> : <EmptyState title="No leads match these filters" />}
             </SectionCard>
-            <SectionCard title="RECEIVABLES AGING" description="Outstanding amounts by age">
+            <SectionCard title="Receivables Aging" actions={<PanelLink to="/soon/finance">Open finance</PanelLink>}>
               {data.receivables.some((r) => r.amount) ? (
-                <VerticalBarChart data={data.receivables} labelKey="bucket" valueKey="amount" label="Receivables aging" />
+                <VerticalBarChart data={data.receivables} labelKey="bucket" valueKey="amount" label="Receivables aging" colors={AGING_COLORS} />
               ) : (
                 <EmptyState title="No receivables match these filters" />
               )}
             </SectionCard>
-            <SectionCard title="CASH COLLECTED – TREND" description="Collected per month against the monthly target" className="xl:col-span-2">
+            <SectionCard title="Cash Collected — Trend" className="self-start">
               {data.student_count ? (
-                <AreaTrendChart
-                  data={data.cash_collections}
-                  valueKey="collected"
-                  targetKey="target"
-                  label="Cash collected by month"
-                  labelFor={(d, long) => formatDate(`${d.month}-15`, long ? 'MMMM yyyy' : 'MMM')}
-                />
+                <AreaTrendChart data={data.cash_collections} valueKey="collected" label="Cash collected by month" labelFor={(d, long) => formatDate(`${d.month}-15`, long ? 'MMMM yyyy' : 'MMM')} />
               ) : (
                 <EmptyState title="No collections match these filters" />
               )}
             </SectionCard>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-            <SectionCard title="QUICK NAVIGATION">
-              <div className="grid gap-2 sm:grid-cols-2">
+            <SectionCard title="Quick Links">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {data.quick_links.map((q) => {
                   const Icon = QUICK_ICONS[q.key]
                   return (
-                    <Link key={q.key} to={q.to} className="group flex items-center gap-3 rounded-lg border p-3 transition hover:border-brand-200 hover:bg-brand-50/40">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                        <Icon className="size-4" />
+                    <Link key={q.key} to={q.to} className="rounded-lg border p-4 transition hover:border-brand-200 hover:bg-brand-50/40">
+                      <Icon className="size-5 text-brand-600" />
+                      <span className="mt-2 block text-sm font-semibold">{q.label}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {q.alerts} {q.alert_label}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold">{q.label}</span>
-                        <span className="block text-[11px] text-muted-foreground">
-                          {q.alerts} {q.alert_label}
-                        </span>
-                      </span>
-                      {q.alerts > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-white">{q.alerts}</span>}
-                      <ChevronRight className="size-4 text-muted-foreground group-hover:text-brand-600" />
                     </Link>
                   )
                 })}
               </div>
             </SectionCard>
-            <SectionCard title="NEWS & INTELLIGENCE" icon={Newspaper} description="Sample feed – requirements are defined in the separate AI Management SRS">
-              <ul className="divide-y">
-                {data.news.map((n) => (
-                  <li key={n.id} className="flex items-start gap-3 py-2.5">
-                    <Pill tone="neutral" className="mt-0.5">
-                      {n.tag}
-                    </Pill>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium">{n.title}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {n.source} · {formatRelative(n.published_at, now)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
           </div>
+
+          <NewsPanel items={data.news} now={now} onTask={(item) => setNewsTask(item)} />
+          <ActivityDialog key={newsTask ? `news-${newsTask.id}` : 'news-closed'} state={newsTask ? { mode: 'assign', initial: `Review: ${newsTask.title}` } : null} managers={data.filters.managers} onClose={() => setNewsTask(null)} />
         </div>
       )}
     </>

@@ -1,20 +1,25 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, CalendarClock, CheckCircle2, FileWarning, Hourglass, ListChecks, MapPin, UserCheck } from 'lucide-react'
+import { Clock, FileText, MapPin, SquareCheckBig, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Pill } from '@/components/common/badges'
-import { DetailRow, ErrorBlock, LoadingBlock, SectionCard } from '@/components/common/layout'
+import { DetailRow, ErrorBlock, LoadingBlock, SectionCard, UserAvatar } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
-import { formatDate, greeting } from '@/lib/format'
+import { PROGRAMS } from '@/lib/constants'
+import { formatDate } from '@/lib/format'
 import { useApiMutation, useClock } from '@/lib/query'
-import { SimpleTable, StatCard } from './parts'
+import { cn } from '@/lib/utils'
+import { StatCard } from './parts'
 
-const STATUS_TONES = { 'Awaiting Placement': 'yellow', 'Ready to Place': 'blue', Placed: 'purple', 'In Progress': 'green' }
-const URGENCY_TONES = { Overdue: 'red', Urgent: 'orange', 'Due Soon': 'yellow', Upcoming: 'neutral' }
-const AVAILABILITY_TONES = { Available: 'green', Limited: 'yellow', Full: 'red' }
+const STATUS_TONES = { 'Ready to Match': 'green', 'Missing Documents': 'red', Proposed: 'gray', Confirmed: 'gray' }
+const programCode = (name) => PROGRAMS.find((p) => p.name === name)?.code ?? name
+
+function remaining(days) {
+  if (days < 0) return `${-days} day${days === -1 ? '' : 's'} late`
+  return `${days} day${days === 1 ? '' : 's'}`
+}
 
 /** SRS §3.2.4 – Placement Coordinator dashboard. */
 export function PlacementDashboard() {
@@ -30,12 +35,8 @@ export function PlacementDashboard() {
   return (
     <>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">
-          {greeting(now)}, {user.name}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Student placements across Long-Term Care (LTC) and Retirement Home (RH) facilities · {formatDate(now, 'EEEE, MMMM d, yyyy')}
-        </p>
+        <h1 className="text-2xl font-bold">Placement Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Welcome back, {user.name}! Manage student placements across LTC &amp; RH facilities. · {formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
       </div>
 
       {isLoading ? (
@@ -44,105 +45,85 @@ export function PlacementDashboard() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : (
         <div className="grid gap-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Awaiting Placement" value={data.summary.awaiting_placement} icon={Hourglass} />
-            <StatCard label="Ready to Place" value={data.summary.ready_to_place} icon={UserCheck} />
-            <StatCard label="Active Placements" value={data.summary.active_placements} icon={MapPin} />
-            <StatCard label="Missing Documents" value={data.summary.missing_documents} icon={FileWarning} tone="red" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Awaiting Placement" value={data.summary.awaiting_placement} icon={Clock} hint="Students needing match" />
+            <StatCard label="Ready to Place" value={data.summary.ready_to_place} icon={SquareCheckBig} tone="green" hint="All docs complete" />
+            <StatCard label="Active Placements" value={data.summary.active_placements} icon={MapPin} hint="Currently placed" />
+            <StatCard label="Missing Documents" value={data.summary.missing_documents} icon={TriangleAlert} hint="Blocking placement" />
           </div>
 
-          <SectionCard
-            title="ACTIVE PLACEMENT QUEUE"
-            icon={ListChecks}
-            actions={
-              <Link to="/soon/students" className="text-xs font-semibold text-brand-600 hover:underline">
-                View All Students ({data.queue_total}) ›
-              </Link>
-            }
-            bodyClassName="p-2"
-          >
-            <SimpleTable
-              rowKey="student_id"
-              rows={data.queue}
-              columns={[
-                { key: 'student_name', label: 'Student', render: (s) => <span className="font-medium whitespace-nowrap">{s.student_name}</span> },
-                { key: 'program', label: 'Program' },
-                {
-                  key: 'assignment',
-                  label: 'Placement / Distance',
-                  render: (s) =>
-                    s.facility ? (
-                      <span>
-                        {s.facility.facility_name} <span className="text-muted-foreground">· {s.distance_km} km</span>
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Not assigned</span>
-                    ),
-                },
-                { key: 'status', label: 'Status', render: (s) => <Pill tone={STATUS_TONES[s.status]}>{s.status}</Pill> },
-                {
-                  key: 'view',
-                  label: '',
-                  className: 'text-right',
-                  render: (s) => (
-                    <Button size="xs" variant="outline" onClick={() => setStudent(s)}>
+          <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+            <SectionCard title="ACTIVE PLACEMENT QUEUE">
+              <ul className="divide-y">
+                {data.queue.map((s) => (
+                  <li key={s.student_id} className="flex items-center gap-3 py-3">
+                    <UserAvatar name={s.student_name} className="bg-brand-50 text-brand-600" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{s.student_name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {programCode(s.program)} · {s.facility ? `${s.distance_km} km · ${s.facility.facility_name}` : 'Not assigned'}
+                      </p>
+                    </div>
+                    <Pill tone={STATUS_TONES[s.status]} className="h-6 normal-case">
+                      {s.status}
+                    </Pill>
+                    <button type="button" className="text-xs font-semibold text-brand-600 hover:underline" onClick={() => setStudent(s)}>
                       View
-                    </Button>
-                  ),
-                },
-              ]}
-            />
-          </SectionCard>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <SectionCard title="DOCUMENT DEADLINES" icon={CalendarClock} description={`${data.document_deadlines.length} outstanding`} bodyClassName="p-2">
-              <SimpleTable
-                rowKey="id"
-                rows={data.document_deadlines}
-                empty="All placement documents are in"
-                columns={[
-                  { key: 'student_name', label: 'Student', render: (d) => <span className="font-medium whitespace-nowrap">{d.student_name}</span> },
-                  { key: 'document', label: 'Required document' },
-                  { key: 'due_date', label: 'Due', className: 'whitespace-nowrap', render: (d) => formatDate(d.due_date) },
-                  {
-                    key: 'remaining',
-                    label: 'Remaining',
-                    className: 'whitespace-nowrap',
-                    render: (d) => (
-                      <span className="flex items-center gap-1.5">
-                        <span className="tabular-nums">{d.remaining_days < 0 ? `${-d.remaining_days}d late` : `${d.remaining_days}d`}</span>
-                        <Pill tone={URGENCY_TONES[d.urgency]}>{d.urgency}</Pill>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'action',
-                    label: '',
-                    className: 'text-right',
-                    render: (d) => (
-                      <Button size="xs" variant="ghost" onClick={() => received.mutate(d.id)} disabled={received.isPending} aria-label={`Mark ${d.document} received for ${d.student_name}`}>
-                        <CheckCircle2 /> Received
-                      </Button>
-                    ),
-                  },
-                ]}
-              />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/soon/students" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">
+                View All Students ({data.queue_total}) →
+              </Link>
             </SectionCard>
 
-            <SectionCard title="FACILITY AVAILABILITY" icon={Building2} bodyClassName="p-2">
-              <SimpleTable
-                rowKey="facility_id"
-                rows={data.facilities}
-                columns={[
-                  { key: 'facility_name', label: 'Facility', render: (f) => <span className="font-medium">{f.facility_name}</span> },
-                  { key: 'facility_type', label: 'Type', render: (f) => <Pill tone={f.facility_type === 'LTC' ? 'blue' : 'purple'}>{f.facility_type}</Pill> },
-                  { key: 'available', label: 'Available', className: 'text-right tabular-nums' },
-                  { key: 'active_placements', label: 'Active', className: 'text-right tabular-nums' },
-                  { key: 'availability', label: 'Status', render: (f) => <Pill tone={AVAILABILITY_TONES[f.availability]}>{f.availability}</Pill> },
-                ]}
-              />
+            <SectionCard title="DOCUMENT DEADLINES" icon={FileText}>
+              {data.document_deadlines.length ? (
+                <ul className="grid gap-3">
+                  {data.document_deadlines.map((d) => {
+                    const urgent = d.remaining_days <= 7
+                    return (
+                      <li key={d.id} className={cn('rounded-lg border p-3', urgent ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50')}>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold">{d.student_name}</p>
+                          <span className={cn('text-xs font-semibold', urgent ? 'text-red-700' : 'text-amber-700')}>{remaining(d.remaining_days)}</span>
+                        </div>
+                        <p className="text-xs">{d.document}</p>
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                          Due: {formatDate(d.due_date)}
+                          <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => received.mutate(d.id)} disabled={received.isPending} aria-label={`Mark ${d.document} received for ${d.student_name}`}>
+                            Mark received
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">All placement documents are in.</p>
+              )}
             </SectionCard>
           </div>
+
+          <SectionCard title="FACILITY AVAILABILITY SUMMARY">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {data.facilities.map((f) => (
+                <li key={f.facility_id} className="rounded-lg border p-3">
+                  <div className="flex justify-between gap-2">
+                    <Pill tone="gray">{f.facility_type}</Pill>
+                    <Pill tone={f.available ? 'green' : 'gray'} className="normal-case">
+                      {f.available ? 'Active' : 'Full'}
+                    </Pill>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">{f.facility_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Available: {f.available} · Active: {f.active_placements}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
         </div>
       )}
 

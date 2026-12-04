@@ -13,15 +13,20 @@ export function formatValue(value, format) {
   return Number(value).toLocaleString('en-CA')
 }
 
-/** Summary card in the same style as the TVI Team dashboard cards. */
-export function StatCard({ label, value, icon: Icon, to, tone, hint }) {
+/** Summary card in the same style as the client dashboard designs. */
+export function StatCard({ label, value, icon: Icon, to, tone, hint, progress }) {
   const Comp = to ? Link : 'div'
   return (
-    <Comp to={to} className={cn('rounded-xl border bg-card p-4 shadow-xs', to && 'transition hover:border-brand-200 hover:shadow-sm')}>
-      <Icon className={cn('size-6', tone === 'red' ? 'text-red-600' : 'text-brand-500')} />
-      <p className="mt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
-      <p className="text-3xl font-bold">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    <Comp to={to} className={cn('rounded-xl border bg-card p-5 shadow-xs', to && 'transition hover:border-brand-200 hover:shadow-sm')}>
+      <Icon className={cn('size-6', tone === 'green' ? 'text-emerald-600' : 'text-brand-500')} />
+      <p className="mt-3 text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+      <p className="mt-1 text-3xl font-bold">{value}</p>
+      {progress !== undefined && (
+        <div className="mt-2 h-2 rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
+        </div>
+      )}
+      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
     </Comp>
   )
 }
@@ -57,58 +62,44 @@ export function SimpleTable({ columns, rows, rowKey, empty = 'No records' }) {
   )
 }
 
-/** Tiny single-series trend line for KPI tiles. */
-export function Sparkline({ values, className }) {
+/** Tiny single-series trend line for KPI tiles, green when the change is good. */
+export function Sparkline({ values, good = true, className }) {
   if (!values?.length) return null
   const w = 96
   const h = 28
   const min = Math.min(...values)
   const max = Math.max(...values)
   const span = max - min || 1
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * (w - 4) + 2, h - 3 - ((v - min) / span) * (h - 6)])
-  const [lx, ly] = pts.at(-1)
+  const points = values.map((v, i) => `${(i / (values.length - 1)) * (w - 4) + 2},${h - 3 - ((v - min) / span) * (h - 6)}`)
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className={cn('h-7 w-24', className)} aria-hidden>
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--color-brand-500)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={lx} cy={ly} r="3" fill="var(--color-brand-500)" stroke="white" strokeWidth="1.5" />
+      <polyline points={points.join(' ')} fill="none" stroke={good ? '#12805c' : '#b3123a'} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 }
 
-/** Funnel chart: one hue, darkest at the top, with the count and step conversion beside each stage. */
+/** Funnel chart: darkest at the top, with each stage named beside its segment. */
 export function FunnelChart({ steps }) {
-  const [hover, setHover] = useState(null)
   const w = 520
   const row = 34
-  const funnelW = 300
+  const funnelW = 380
   const center = funnelW / 2
   const max = Math.max(1, steps[0]?.count ?? 1)
-  const width = (step) => Math.max(26, (step.count / max) * funnelW)
+  // Square-root widths keep the later, much smaller stages readable, as in the client design.
+  const width = (step) => Math.max(26, Math.sqrt(step.count / max) * funnelW)
 
   return (
     <svg viewBox={`0 0 ${w} ${steps.length * row}`} className="h-auto w-full" role="img" aria-label="Recruitment funnel">
       {steps.map((s, i) => {
         const top = width(s)
-        const bottom = i < steps.length - 1 ? width(steps[i + 1]) : top
+        const bottom = i < steps.length - 1 ? width(steps[i + 1]) : 2
         const y = i * row
-        const rate = i > 0 && steps[i - 1].count ? Math.round((s.count / steps[i - 1].count) * 100) : null
         return (
-          <g key={s.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-            <rect x="0" y={y} width={w} height={row} fill={hover === i ? 'var(--color-muted)' : 'transparent'} />
-            <path
-              d={`M${center - top / 2},${y + 1} H${center + top / 2} L${center + bottom / 2},${y + row - 1} H${center - bottom / 2} Z`}
-              fill="var(--color-brand-500)"
-              opacity={1 - (i / steps.length) * 0.5}
-            />
-            <text x={funnelW + 22} y={y + row / 2 + 4} className="fill-muted-foreground text-[12px]">
-              {s.label}
-            </text>
-            <text x={w - 52} y={y + row / 2 + 4} textAnchor="end" className="fill-foreground text-[13px] font-semibold">
-              {s.count}
-            </text>
-            <text x={w - 6} y={y + row / 2 + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-              {rate === null ? '' : `${rate}%`}
-              {rate !== null && <title>Share of the previous stage</title>}
+          <g key={s.label}>
+            <title>{`${s.label}: ${s.count}`}</title>
+            <path d={`M${center - top / 2},${y + 1} H${center + top / 2} L${center + bottom / 2},${y + row} H${center - bottom / 2} Z`} fill="#c8102e" opacity={1 - (i / steps.length) * 0.6} />
+            <text x={center + (top + bottom) / 4 + 14} y={y + row / 2 + 4} className="fill-foreground text-[12px]">
+              {s.label} <tspan className="fill-muted-foreground">({s.count})</tspan>
             </text>
           </g>
         )
@@ -124,7 +115,7 @@ function gridTicks(max) {
 function ChartGrid({ ticks, y, left, right }) {
   return ticks.map((t) => (
     <g key={t}>
-      <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
+      <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" strokeDasharray="3 4" />
       <text x={left - 6} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
         {formatValue(t, 'compact-currency')}
       </text>
@@ -133,7 +124,7 @@ function ChartGrid({ ticks, y, left, right }) {
 }
 
 /** Vertical bar chart with a value above each bar. */
-export function VerticalBarChart({ data, labelKey, valueKey, label }) {
+export function VerticalBarChart({ data, labelKey, valueKey, label, colors }) {
   const [hover, setHover] = useState(null)
   const w = 520
   const h = 238
@@ -155,7 +146,7 @@ export function VerticalBarChart({ data, labelKey, valueKey, label }) {
             <rect x={pad.left + band * i} y={pad.top} width={band} height={h - pad.top - pad.bottom} fill="transparent" />
             <path
               d={`M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + barW - r} Q${x + barW},${y(v)} ${x + barW},${y(v) + r} V${y(0)} Z`}
-              fill="var(--color-brand-500)"
+              fill={colors?.[i] ?? 'var(--color-brand-500)'}
               opacity={hover === null || hover === i ? 1 : 0.55}
             />
             <text x={x + barW / 2} y={y(v) - 6} textAnchor="middle" className="fill-foreground text-[11px] font-semibold">
@@ -190,9 +181,9 @@ function smoothPath(points) {
 /** Smooth line with a shaded area, a dashed target line and a hover tooltip. */
 export function AreaTrendChart({ data, valueKey, targetKey, labelFor, label }) {
   const [hover, setHover] = useState(null)
-  const w = 1000
-  const h = 260
-  const pad = { top: 20, right: 70, bottom: 28, left: 56 }
+  const w = 520
+  const h = 238
+  const pad = { top: 18, right: targetKey ? 70 : 14, bottom: 28, left: 52 }
   const values = data.map((d) => d[valueKey])
   const target = targetKey ? data[0][targetKey] : null
   const top = Math.max(...values, target ?? 0) * 1.12

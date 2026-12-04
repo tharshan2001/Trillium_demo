@@ -88,7 +88,7 @@ Other assumptions:
 - The escalation recipient is the Management Operator.
 - Lost reasons come from the proposal.
 - Lead sources and residential statuses follow the Lead Details table in the SRS. The SRS's separate Lead Sources table still lists only 10 sources, so the client needs to confirm which list is right.
-- Recruitment KPIs and the funnel on the Operator dashboard come from the lead data. Student, finance, cohort, LMS and placement figures are sample data, because those modules are outside this mock. Every Operator filter applies to those records. Leads have no campus or manager of their own, so each gets a fixed sample value; student status does not apply to prospects, and the Action Centre is filtered by manager only.
+- Recruitment KPIs and the funnel on the Operator dashboard come from the lead data. Student, finance, cohort, LMS and placement figures are sample data, because those modules are outside this mock. The Operator, LMS and Placement dashboards follow the designs in the current SRS. Every Operator filter applies to those records. Leads have no campus or manager of their own, so each gets a fixed sample value; student status does not apply to prospects, and the Action Centre is filtered by manager only.
 - Business hours are 9:00–17:00, Mon–Fri, America/Toronto, with Ontario statutory holidays.
 - Manager and operator reminder alerts are batched (one notification per alert type per run) so the inbox stays readable. Counsellors get one notification per task.
 

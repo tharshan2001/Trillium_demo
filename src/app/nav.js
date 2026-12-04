@@ -61,12 +61,12 @@ const soon = (label, slug, icon) => ({ label, to: `/soon/${slug}`, icon, soon: t
 const ROLE_NAV = {
   MANAGEMENT_OPERATOR: [
     dashboard,
-    { label: 'Admissions', to: '/leads', icon: UserPlus },
-    soon('Students & Cohorts', 'students', GraduationCap),
-    soon('Finance & Payments', 'finance', CircleDollarSign),
-    soon('Placements', 'placements', MapPin),
-    soon('Tasks and Calendar', 'tasks-calendar', ListChecks),
-    soon('Reports & Compliance', 'reports', ClipboardList),
+    { label: 'Leads and Admissions', to: '/leads', icon: UserPlus, badgeKey: 'leads' },
+    { ...soon('Students and Cohorts', 'students', GraduationCap), badgeKey: 'students' },
+    { ...soon('Finance and Payments', 'finance', CircleDollarSign), badgeKey: 'finance' },
+    { ...soon('Placements', 'placements', MapPin), badgeKey: 'placements' },
+    { ...soon('Tasks and Calendar', 'tasks-calendar', ListChecks), badgeKey: 'tasks_calendar' },
+    { ...soon('Reports and Compliance', 'reports', ShieldCheck), badgeKey: 'reports' },
   ],
   LMS_MANAGER: [
     dashboard,
@@ -80,6 +80,7 @@ const ROLE_NAV = {
     soon('Communications', 'communications', MessageSquare),
     soon('Reports', 'reports', BarChart3),
     soon('Administration', 'administration', Settings),
+    soon('My Profile', 'profile', User),
   ],
   PLACEMENT_COORDINATOR: [
     dashboard,
@@ -99,3 +100,10 @@ const ROLE_NAV = {
 
 export const navFor = (role) => ROLE_NAV[role] ?? NAV_ITEMS
 export const hasOwnNav = (role) => role in ROLE_NAV
+
+/** Role names as written under the logo in the client designs. */
+export const NAV_TITLES = {
+  MANAGEMENT_OPERATOR: 'Management · Operations',
+  LMS_MANAGER: 'LMS Manager',
+  PLACEMENT_COORDINATOR: 'Placement Coordinator',
+}

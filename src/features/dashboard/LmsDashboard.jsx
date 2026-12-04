@@ -1,30 +1,36 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Award, BookCheck, BookOpen, CalendarClock, ClipboardCheck, GraduationCap, History, TriangleAlert, Users } from 'lucide-react'
+import { Activity, Award, Clock, TrendingUp, TriangleAlert, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Pill } from '@/components/common/badges'
 import { DetailRow, ErrorBlock, LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { api } from '@/lib/api-client'
-import { formatDate, formatRelative, greeting } from '@/lib/format'
+import { formatDate, formatRelative } from '@/lib/format'
 import { useClock } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { SimpleTable, StatCard } from './parts'
+import { StatCard } from './parts'
 
-const RISK_TONES = { High: 'red', Medium: 'yellow', Low: 'neutral' }
-const ACTIVITY_ICONS = {
-  module_completed: BookCheck,
-  assessment_submitted: ClipboardCheck,
-  certificate_issued: Award,
-  attendance_flag: TriangleAlert,
-  grade_posted: GraduationCap,
+const RISK_STYLES = {
+  Critical: 'border-red-200 bg-red-50 text-red-800',
+  High: 'border-amber-200 bg-amber-50 text-amber-800',
+  Moderate: 'border-amber-200 bg-amber-50 text-amber-800',
 }
 
 function sessionState(session, nowTime) {
   if (nowTime >= session.end_time) return 'Completed'
   if (nowTime >= session.start_time) return 'In Progress'
   return 'Upcoming'
+}
+
+const clockTime = (value) => {
+  const [hours, minutes] = value.split(':').map(Number)
+  return `${String(hours % 12 || 12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`
+}
+
+function indicatorText(learner) {
+  const names = learner.indicators.join(', ')
+  return `${names} · Attendance: ${learner.attendance}%`
 }
 
 /** SRS §3.2.3 – LMS Manager dashboard. */
@@ -42,10 +48,8 @@ export function LmsDashboard() {
   return (
     <>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">
-          {greeting(now)}, {user.name}
-        </h1>
-        <p className="text-sm text-muted-foreground">Here is today's learning operations overview · {formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
+        <h1 className="text-2xl font-bold">LMS Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Welcome back, {user.name}! Manage learning operations across all programs. · {formatDate(now, 'EEEE, MMMM d, yyyy')}</p>
       </div>
 
       {isLoading ? (
@@ -54,90 +58,67 @@ export function LmsDashboard() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : (
         <div className="grid gap-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Active Learners" value={data.summary.active_learners} icon={Users} />
-            <StatCard label="Course Completion" value={`${data.summary.course_completion}%`} icon={BookOpen} hint="Average across active courses" />
-            <StatCard label="Overdue Training" value={data.summary.overdue_training} icon={TriangleAlert} tone="red" />
-            <StatCard label="Certifications Issued" value={data.summary.certifications_issued} icon={Award} hint="This term" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Active Learners" value={data.summary.active_learners} icon={Users} hint="Across all programs" />
+            <StatCard label="Course Completion" value={`${data.summary.course_completion}%`} icon={TrendingUp} tone="green" progress={data.summary.course_completion} hint="Overall this cohort" />
+            <StatCard label="Overdue Training" value={data.summary.overdue_training} icon={TriangleAlert} hint="Requires follow-up" />
+            <StatCard label="Certifications Issued" value={data.summary.certifications_issued} icon={Award} hint="This month" />
           </div>
 
-          <SectionCard title="TODAY'S SESSIONS" icon={CalendarClock} description={`${data.sessions.length} sessions scheduled`} bodyClassName="p-2">
-            <SimpleTable
-              rowKey="session_id"
-              rows={data.sessions}
-              columns={[
-                { key: 'time', label: 'Time', className: 'whitespace-nowrap tabular-nums', render: (s) => `${s.start_time} – ${s.end_time}` },
-                { key: 'title', label: 'Session', render: (s) => <span className="font-medium">{s.title}</span> },
-                { key: 'cohort', label: 'Cohort', className: 'whitespace-nowrap' },
-                { key: 'instructor', label: 'Instructor', className: 'whitespace-nowrap' },
-                { key: 'classroom', label: 'Classroom', className: 'whitespace-nowrap' },
-                { key: 'student_count', label: 'Students', className: 'text-right tabular-nums' },
-                {
-                  key: 'state',
-                  label: 'Status',
-                  render: (s) => {
-                    const state = sessionState(s, nowTime)
-                    return <Pill tone={state === 'In Progress' ? 'blue' : state === 'Completed' ? 'green' : 'neutral'}>{state}</Pill>
-                  },
-                },
-                {
-                  key: 'view',
-                  label: '',
-                  className: 'text-right',
-                  render: (s) => (
-                    <Button size="xs" variant="outline" onClick={() => setSession(s)}>
+          <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+            <SectionCard title="TODAY'S SESSIONS" icon={Clock}>
+              <ul className="divide-y">
+                {data.sessions.map((s) => (
+                  <li key={s.session_id} className="flex items-center gap-4 py-3">
+                    <span className="w-24 shrink-0 rounded-lg bg-brand-50 py-2 text-center text-xs font-semibold text-brand-600 tabular-nums">{clockTime(s.start_time)}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {s.title} – {s.cohort}
+                      </p>
+                      <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                        {s.instructor} · {s.classroom} · <Users className="size-3" /> {s.student_count}
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => setSession(s)}>
                       View
                     </Button>
-                  ),
-                },
-              ]}
-            />
-          </SectionCard>
-
-          <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-            <SectionCard title="AT-RISK LEARNERS" icon={TriangleAlert} description="Based on attendance, assessments and grade trends" bodyClassName="p-2">
-              <SimpleTable
-                rowKey="learner_id"
-                rows={data.at_risk}
-                columns={[
-                  { key: 'student_name', label: 'Student', render: (r) => <span className="font-medium whitespace-nowrap">{r.student_name}</span> },
-                  { key: 'program', label: 'Program' },
-                  { key: 'risk_level', label: 'Risk', render: (r) => <Pill tone={RISK_TONES[r.risk_level]}>{r.risk_level}</Pill> },
-                  {
-                    key: 'indicators',
-                    label: 'Indicators',
-                    render: (r) => (
-                      <span className="flex flex-wrap gap-1">
-                        {r.indicators.map((i) => (
-                          <span key={i} className="rounded bg-muted px-1.5 py-0.5 text-[11px] whitespace-nowrap">
-                            {i === 'Low attendance' ? `${i} (${r.attendance}%)` : i === 'Declining academic performance' ? `Avg. grade ${r.average_grade}%` : i}
-                          </span>
-                        ))}
-                      </span>
-                    ),
-                  },
-                ]}
-              />
-            </SectionCard>
-
-            <SectionCard title="RECENT ACTIVITY" icon={History}>
-              <ul className="divide-y">
-                {data.recent_activity.map((a) => {
-                  const Icon = ACTIVITY_ICONS[a.type] ?? BookOpen
-                  return (
-                    <li key={a.id} className="flex items-start gap-3 py-2.5 text-[13px]">
-                      <Icon className={cn('mt-0.5 size-5 shrink-0', a.type === 'attendance_flag' ? 'text-red-600' : 'text-brand-500')} />
-                      <span className="min-w-0 flex-1">
-                        <span className="font-medium">{a.student_name}</span> {a.summary}
-                        <span className="block text-[11px] text-muted-foreground">{a.cohort}</span>
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(a.occurred_at, now)}</span>
-                    </li>
-                  )
-                })}
+                  </li>
+                ))}
               </ul>
             </SectionCard>
+
+            <SectionCard title="AT-RISK LEARNERS" icon={TriangleAlert}>
+              <ul className="grid gap-3">
+                {data.at_risk.slice(0, 5).map((learner) => (
+                  <li key={learner.learner_id} className={cn('rounded-lg border p-3', RISK_STYLES[learner.risk_level])}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold">{learner.student_name}</p>
+                      <span className="text-xs font-semibold">{learner.risk_level}</span>
+                    </div>
+                    <p className="text-xs">{learner.program}</p>
+                    <p className="text-xs">{indicatorText(learner)}</p>
+                  </li>
+                ))}
+              </ul>
+              {data.at_risk.length > 5 && <p className="mt-2 text-xs text-muted-foreground">Showing 5 of {data.at_risk.length} at-risk learners</p>}
+            </SectionCard>
           </div>
+
+          <SectionCard title="RECENT ACTIVITY" icon={Activity}>
+            <ul className="grid gap-3">
+              {data.recent_activity.map((a) => (
+                <li key={a.id} className="flex gap-3">
+                  <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', a.type === 'attendance_flag' ? 'bg-red-600' : 'bg-emerald-500')} aria-hidden />
+                  <span className="text-[13px]">
+                    <span className="font-medium">{a.student_name}</span> — {a.summary.replace(/^(was )?/, '').replace(/^./, (c) => c.toUpperCase())}
+                    <span className="block text-xs text-muted-foreground">
+                      {a.cohort} · {formatRelative(a.occurred_at, now)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
         </div>
       )}
 

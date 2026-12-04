@@ -9,13 +9,14 @@ const DAY = 24 * 60 * 60 * 1000
 
 /** Funnel steps: a lead counts at a step once it has ever reached that stage. */
 const FUNNEL = [
-  ['Leads', 1],
+  ['New Lead', 1],
   ['Contacted', 3],
   ['Interested', 4],
-  ['Applied', 6],
+  ['Application Submitted', 6],
   ['Accepted', 7],
   ['Deposit Paid', 8],
   ['Enrolled', 9],
+  ['Started Program', 10],
 ]
 
 function highestStage(db) {
@@ -73,10 +74,9 @@ function studentFigures(students, all, days, nowMs) {
     date.setMonth(date.getMonth() - (11 - i), 1)
     return { month: date.toISOString().slice(0, 7), collected: sum(students, (s) => s.payments[i]), target: scaled(210000) }
   })
-  const shownMonths = days >= 365 ? 12 : days >= 180 ? 6 : 3
+  const shownMonths = days >= 365 ? 12 : 6
 
   const owed = (list, ...ages) => sum(list.filter((s) => ages.includes(s.receivable_age)), (s) => s.receivable)
-  const over60 = owed(students, 'days_61_90', 'over_90')
 
   const names = new Set(students.map((s) => s.cohort))
   const cohorts = COHORT_LIST.filter((c) => names.has(c.name))
@@ -86,29 +86,43 @@ function studentFigures(students, all, days, nowMs) {
   const finished = students.filter((s) => ['Graduated', 'Withdrawn'].includes(s.status))
   const graduated = finished.filter((s) => s.status === 'Graduated')
 
+  const invoiced = (month) => sum(students, (s) => s.payments[month]) + sum(students, (s) => s.receivable)
+  const collected = (month) => sum(students, (s) => s.payments[month])
+  const totalOwed = sum(students, (s) => s.receivable)
+  const periodCash = monthly.slice(-shownMonths)
+  const earlierCash = monthly.slice(-shownMonths * 2, -shownMonths)
+  const atRisk = enrolled.filter((s) => s.attendance < 75).length
+  const wasAtRisk = enrolled.filter((s) => s.previous_attendance < 75).length
+
   const groups = [
     {
       key: 'students',
       label: 'Students',
       kpis: [
         kpi('active_students', 'Active students', active.length, { target: scaled(450), previous: students.filter((s) => s.previous_status === 'Active').length }),
+        kpi('attendance', 'Overall attendance rate', average(enrolled, (s) => s.attendance), { target: 90, previous: average(enrolled, (s) => s.previous_attendance), format: 'percent' }),
+        kpi('at_risk', 'Students at risk', atRisk, { target: scaled(40), previous: wasAtRisk, higherIsBetter: false }),
         kpi('retention', 'Retention rate', percent(enrolled.length, students.length), { target: 90, format: 'percent' }),
-        kpi('attendance', 'Average attendance', average(enrolled, (s) => s.attendance), { target: 90, previous: average(enrolled, (s) => s.previous_attendance), format: 'percent' }),
       ],
     },
     {
       key: 'finance',
       label: 'Finance',
       kpis: [
-        kpi('cash_collected', 'Cash collected (month)', monthly.at(-1).collected, { target: scaled(210000), previous: monthly.at(-2).collected, format: 'currency', trend: monthly.slice(-6).map((m) => m.collected) }),
-        kpi('receivables_60', 'Receivables over 60 days', over60, { target: scaled(35000), format: 'currency', higherIsBetter: false }),
-        kpi('deposit_rate', 'Deposit collection rate', percent(students.filter((s) => s.deposit_paid).length, students.length), { target: 85, format: 'percent' }),
+        kpi('invoiced', 'Tuition invoiced', invoiced(11), { target: scaled(400000), previous: invoiced(10), format: 'currency', trend: monthly.slice(-6).map((_, i) => invoiced(6 + i)) }),
+        kpi('cash_collected', 'Cash collected', sum(periodCash, (m) => m.collected), { target: scaled(210000) * shownMonths, previous: earlierCash.length === shownMonths ? sum(earlierCash, (m) => m.collected) : null, format: 'currency', trend: periodCash.map((m) => m.collected) }),
+        kpi('outstanding', 'Outstanding tuition', totalOwed, { target: scaled(180000), format: 'currency', higherIsBetter: false }),
+        kpi('collection_rate', 'Collection rate', percent(collected(11), invoiced(11)), { target: 55, previous: percent(collected(10), invoiced(10)), format: 'percent' }),
+        kpi('revenue', 'Revenue vs monthly target', collected(11), { target: scaled(210000), previous: collected(10), format: 'currency', trend: monthly.slice(-6).map((m) => m.collected) }),
       ],
     },
     {
       key: 'cohorts',
       label: 'Cohorts',
       kpis: [
+        kpi('upcoming', 'Upcoming cohorts', upcoming.length),
+        kpi('seats', 'Seats available', Math.max(0, sum(upcoming, (c) => c.capacity) - upcomingStudents.length)),
+        kpi('below_minimum', 'Cohorts below minimum', upcoming.filter((c) => c.size / c.capacity < 0.6).length, { target: 0, higherIsBetter: false }),
         kpi('cohort_fill', 'Upcoming cohort fill rate', percent(upcomingStudents.length, sum(upcoming, (c) => c.capacity)), { target: 85, format: 'percent' }),
         kpi('cohorts_running', 'Cohorts running', running.length, { target: running.length || null }),
         kpi('graduation', 'Graduation rate', percent(graduated.length, finished.length), { target: 65, format: 'percent' }),
@@ -203,9 +217,10 @@ export const roleDashboardHandlers = [
         label: 'Recruitment',
         kpis: [
           kpi('new_leads', 'New leads', inPeriod.length, { target: Math.round(days * 1.1 * leadShare), previous: inPrev.length, trend: weekly }),
-          kpi('applications', 'Applications submitted', reached(inPeriod, 6), { target: Math.round(days * 0.25 * leadShare), previous: reached(inPrev, 6) }),
-          kpi('enrolments', 'Enrolments', reached(inPeriod, 9), { target: Math.round(days * 0.12 * leadShare), previous: reached(inPrev, 9) }),
-          kpi('conversion', 'Lead-to-enrolment rate', conversion(inPeriod), { target: 12, previous: conversion(inPrev), format: 'percent' }),
+          kpi('applications', 'Applications received', reached(inPeriod, 6), { target: Math.round(days * 0.25 * leadShare), previous: reached(inPrev, 6) }),
+          kpi('deposits', 'Deposits received', reached(inPeriod, 8), { target: Math.round(days * 0.15 * leadShare), previous: reached(inPrev, 8) }),
+          kpi('enrolments', 'Confirmed enrollments', reached(inPeriod, 9), { target: Math.round(days * 0.12 * leadShare), previous: reached(inPrev, 9) }),
+          kpi('conversion', 'Enrollment conversion rate', conversion(inPeriod), { target: 12, previous: conversion(inPrev), format: 'percent' }),
         ],
       },
       ...figures.groups,
@@ -235,10 +250,10 @@ export const roleDashboardHandlers = [
       receivables: figures.receivables,
       activities,
       quick_links: [
-        { key: 'students', label: 'Students & Cohorts', to: '/soon/students', alerts: db.lms_at_risk.filter((r) => r.risk_level === 'High').length, alert_label: 'high-risk learners' },
-        { key: 'finance', label: 'Finance & Payments', to: '/soon/finance', alerts: 7, alert_label: 'overdue accounts' },
-        { key: 'placements', label: 'Placements', to: '/soon/placements', alerts: placements.filter((s) => s.status === 'Awaiting Placement').length, alert_label: 'awaiting placement' },
-        { key: 'reports', label: 'Reports & Compliance', to: '/soon/reports', alerts: 2, alert_label: 'filings due' },
+        { key: 'students', label: 'Students & Cohorts', to: '/soon/students', alerts: db.lms_at_risk.filter((r) => r.risk_level !== 'Moderate').length, alert_label: 'alerts' },
+        { key: 'finance', label: 'Finance & Payments', to: '/soon/finance', alerts: 3, alert_label: 'approvals' },
+        { key: 'placements', label: 'Placements', to: '/soon/placements', alerts: placements.filter((s) => s.status !== 'Confirmed').length, alert_label: 'shortfall' },
+        { key: 'reports', label: 'Reports & Compliance', to: '/soon/reports', alerts: 12, alert_label: 'reports' },
       ],
       news: db.operator_news,
     }
@@ -255,7 +270,9 @@ export const roleDashboardHandlers = [
     if (Object.keys(errors).length) validationError(errors)
     const activity = {
       activity_id: Math.max(0, ...db.operator_activities.map((a) => a.activity_id)) + 1,
-      title: body.description.trim().split(' ').slice(0, 5).join(' '),
+      title: body.description.trim().split(' ').slice(0, 6).join(' '),
+      category: 'Assigned task',
+      related: MANAGERS.find((m) => m.user_id === Number(body.responsible_id)).area,
       description: body.description.trim(),
       priority: body.priority ?? 'Normal',
       responsible_id: Number(body.responsible_id),
@@ -287,6 +304,16 @@ export const roleDashboardHandlers = [
         if (!body.note?.trim()) validationError({ note: 'Enter a note.' })
         activity.notes.push({ note: body.note.trim(), by: user.user_id, at })
         break
+      case 'assign': {
+        requireOwner(user, activity)
+        const next = MANAGERS.find((m) => m.user_id === Number(body.responsible_id))
+        if (!next || next.user_id === activity.responsible_id) validationError({ responsible_id: 'Select another manager.' })
+        activity.responsible_id = next.user_id
+        activity.status = 'Assigned'
+        activity.notes.push({ note: `Assigned to ${next.name}`, by: user.user_id, at })
+        notify(next.user_id, 'Activity assigned to you', activity.title, '/dashboard')
+        break
+      }
       case 'escalate':
         requireOwner(user, activity)
         activity.escalated = true
@@ -307,6 +334,21 @@ export const roleDashboardHandlers = [
         fail(404, 'Unknown action.')
     }
     return serializeActivity(activity, user)
+  }),
+
+  /** Alert counts shown beside the Management Operator menu items. */
+  route.get('/nav-badges', ({ request }) => {
+    requireUser(request, 'dashboard.executive')
+    const db = getDb()
+    const open = db.operator_activities.filter((a) => a.status !== 'Completed')
+    return {
+      leads: db.leads.filter((l) => l.current_stage_id === 1).length,
+      students: db.lms_at_risk.filter((r) => r.risk_level !== 'Moderate').length,
+      finance: open.filter((a) => a.area === 'Finance').length,
+      placements: db.placement_students.filter((s) => s.status === 'Missing Documents').length,
+      tasks_calendar: open.length,
+      reports: open.filter((a) => a.area === 'Compliance').length,
+    }
   }),
 
   /** SRS §3.2.3 – LMS Manager dashboard. */
@@ -343,15 +385,12 @@ export const roleDashboardHandlers = [
     return {
       updated_at: nowAt,
       summary: {
-        awaiting_placement: students.filter((s) => s.status === 'Awaiting Placement').length,
-        ready_to_place: students.filter((s) => s.status === 'Ready to Place').length,
-        active_placements: students.filter((s) => ['Placed', 'In Progress'].includes(s.status)).length,
+        awaiting_placement: students.filter((s) => s.status !== 'Confirmed').length,
+        ready_to_place: students.filter((s) => s.status === 'Ready to Match').length,
+        active_placements: students.filter((s) => s.status === 'Confirmed').length,
         missing_documents: docs.length,
       },
-      queue: students
-        .filter((s) => s.status !== 'Placed' || s.hours_completed < s.hours_required)
-        .slice(0, 8)
-        .map((s) => ({ ...s, facility: facilityById.get(s.facility_id) ?? null })),
+      queue: students.slice(0, 8).map((s) => ({ ...s, facility: facilityById.get(s.facility_id) ?? null })),
       queue_total: students.length,
       document_deadlines: docs,
       facilities: db.placement_facilities.map((f) => {
@@ -366,6 +405,11 @@ export const roleDashboardHandlers = [
     const doc = getDb().placement_documents.find((d) => d.id === Number(params.id))
     if (!doc) fail(404, 'Document not found.')
     doc.submitted = true
+    const student = getDb().placement_students.find((s) => s.student_id === doc.student_id)
+    if (student) {
+      student.missing_documents = Math.max(0, student.missing_documents - 1)
+      if (!student.missing_documents && student.status === 'Missing Documents') student.status = 'Ready to Match'
+    }
     return { ok: true }
   }),
 ]

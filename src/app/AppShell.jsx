@@ -15,7 +15,9 @@ import { UserAvatar } from '@/components/common/layout'
 import { Pill } from '@/components/common/badges'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ROLE_LABELS } from '@/lib/constants'
+import { cn } from '@/lib/utils'
 import { DemoTools } from './DemoTools'
+import { hasOwnNav } from './nav'
 import { NotificationBell } from './NotificationBell'
 import { Sidebar } from './Sidebar'
 
@@ -70,7 +72,7 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-white px-4 lg:px-6">
+        <header className={cn('flex h-14 shrink-0 items-center gap-2 border-b bg-white px-4 lg:px-6', hasOwnNav(user.role) && 'lg:hidden')}>
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu className="size-5" />
           </Button>
