@@ -16,6 +16,7 @@ import {
   notify,
   userRef,
 } from './services'
+import { createOrLinkStudent } from './students'
 
 const CONTACT_TASK_CATEGORIES = ['Call', 'Email', 'WhatsApp', 'Meeting']
 const SUBMITTED_STATUSES = ['Submitted', 'Under Review', 'Additional Docs Required', 'Approved', 'Enrolled']
@@ -150,24 +151,31 @@ export function applyStageMove(lead, toCode, payload, user) {
     lead.review_date = payload.review_date
   }
   if (toCode === 'ENROLLED' && app) {
+    const { student, created } = createOrLinkStudent(db, lead, app, nextId, ts)
     app.status = 'Enrolled'
-    app.student_id = app.student_id ?? `TVI-2026-${String(100 + lead.lead_id).padStart(4, '0')}`
     app.updated_at = ts
     lead.conversion_status = 'Enrolled'
-    db.lead_conversions.push({
-      conversion_id: nextId('lead_conversions'),
-      lead_id: lead.lead_id,
-      application_id: app.application_id,
-      student_id: app.student_id,
-      conversion_type: 'Enrollment',
-      conversion_status: 'Completed',
-      conversion_method: 'Automatic',
-      failure_reason: null,
-      converted_by: user.user_id,
-      converted_at: ts,
-      created_at: ts,
-      updated_at: ts,
-    })
+    // Confirming enrollment again must not record a second conversion.
+    if (!db.lead_conversions.some((c) => c.lead_id === lead.lead_id && c.conversion_type === 'Enrollment' && c.conversion_status === 'Completed')) {
+      db.lead_conversions.push({
+        conversion_id: nextId('lead_conversions'),
+        lead_id: lead.lead_id,
+        application_id: app.application_id,
+        student_id: student.student_number,
+        conversion_type: 'Enrollment',
+        conversion_status: 'Completed',
+        conversion_method: 'Automatic',
+        failure_reason: null,
+        converted_by: user.user_id,
+        converted_at: ts,
+        created_at: ts,
+        updated_at: ts,
+      })
+      addActivity(lead.lead_id, 'application_updated', `Student record ${student.student_number} ${created ? 'created' : 'linked'}`, {
+        by: user.user_id,
+        related: { type: 'student', id: student.student_id },
+      })
+    }
   }
   if (['LOST', 'INACTIVE'].includes(from.stage_code) && !['LOST', 'INACTIVE'].includes(toCode)) {
     lead.closed_by = null

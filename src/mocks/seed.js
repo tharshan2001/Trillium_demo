@@ -14,6 +14,8 @@ import {
 } from '@/lib/constants'
 
 import { buildRoleData } from './role-data'
+import { createOrLinkStudent } from './students'
+
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 
@@ -96,6 +98,7 @@ export function buildSeed(version) {
     lead_activity_history: [],
     lead_documents: [],
     lead_conversions: [],
+    students: [],
     applications: [],
     notifications: [],
     audit_log: [],
@@ -395,7 +398,7 @@ export function buildSeed(version) {
         case 'ENROLLED':
           application.status = 'Enrolled'
           application.contract_signed_at = iso(at - DAY)
-          application.student_id = `TVI-2026-${String(100 + leadId).padStart(4, '0')}`
+          createOrLinkStudent(db, lead, application, nextId, iso(at))
           lead.conversion_status = 'Enrolled'
           db.lead_conversions.push({
             conversion_id: nextId('lead_conversions'),
@@ -512,6 +515,26 @@ export function buildSeed(version) {
       dueToday: i % 9 === 0,
     })
   }
+
+  // A returning student from an earlier intake, so the existing-record check has a match.
+  const returning = db.leads.find((l) => l.first_name === 'Carlos' && l.last_name === 'Rivera')
+  db.students.push({
+    student_id: nextId('students'),
+    student_number: 'TVI-2024-0042',
+    lead_id: null,
+    lead_number: null,
+    first_name: returning.first_name,
+    last_name: returning.last_name,
+    email: returning.email,
+    phone_number: returning.phone_number,
+    residential_status: returning.residential_status,
+    linked_lead_ids: [],
+    linked_application_ids: [],
+    program_id: 3,
+    status: 'Withdrawn',
+    created_at: iso(base - 700 * DAY),
+    updated_at: iso(base - 500 * DAY),
+  })
 
   // A handful of notifications so the bell is not empty on first login.
   const notify = (userId, title, body, link, hoursAgo) =>

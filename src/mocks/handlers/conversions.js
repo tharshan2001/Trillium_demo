@@ -14,6 +14,7 @@ import {
   validateLeadInput,
 } from '../services'
 import { applyStageMove } from '../stage-rules'
+import { findStudent } from '../students'
 import { findLeadFor } from './leads'
 
 const ELIGIBLE_STAGES = ['INTERESTED']
@@ -23,6 +24,7 @@ function conversionChecks(lead) {
   const stage = STAGE_BY_ID[lead.current_stage_id]
   const missingFields = Object.keys(validateLeadInput(lead))
   const docs = getDb().lead_documents.filter((d) => d.lead_id === lead.lead_id && d.is_current_version && !d.is_archived)
+  const student = findStudent(getDb(), lead)
   const checks = [
     {
       key: 'no_existing_application',
@@ -51,6 +53,15 @@ function conversionChecks(lead) {
       passed: ELIGIBLE_STAGES.includes(stage.stage_code),
       detail: !ELIGIBLE_STAGES.includes(stage.stage_code) ? `Current stage is ${stage.stage_name}.` : null,
       blocking: true,
+    },
+    {
+      key: 'student_record',
+      label: 'Existing student records checked.',
+      passed: true,
+      detail: student
+        ? `Matches student ${student.student_number}. It will be linked when enrollment is confirmed.`
+        : 'No existing student record. One is created only when enrollment is confirmed.',
+      blocking: false,
     },
     {
       key: 'documents',
