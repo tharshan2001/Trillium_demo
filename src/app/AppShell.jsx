@@ -84,7 +84,8 @@ export function AppShell() {
           <NotificationBell />
           <UserMenu />
         </header>
-        <main className="scrollbar-thin flex-1 overflow-y-auto">
+        {/* Positioned, so hidden absolute elements stay inside this scroll area instead of stretching the page. */}
+        <main className="scrollbar-thin relative flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1500px] p-4 lg:p-6">
             <Outlet />
           </div>
