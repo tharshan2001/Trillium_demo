@@ -135,29 +135,39 @@ export function ConversionTab() {
                 </Field>
               </fieldset>
 
-              <div className={cn('rounded-lg border p-4', checks.data?.eligible ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60')}>
-                <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                  {checks.data?.eligible ? <CheckCircle2 className="size-4 text-emerald-600" /> : <CircleDashed className="size-4 text-amber-600" />}
-                  Pre-Conversion Checks
-                </p>
-                <ul className="grid gap-1.5">
-                  {checks.data?.checks.map((c) => (
-                    <li key={c.key} className="flex gap-2 text-[13px]">
-                      {c.passed ? (
-                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                      ) : c.blocking ? (
-                        <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
-                      ) : (
-                        <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                      )}
-                      <span>
-                        {c.label}
-                        {c.detail && <span className="block text-xs text-muted-foreground">{c.detail}</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {application ? (
+                // Once the application exists the entry checks no longer apply, so none of them reads as a failure.
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
+                  <p className="flex items-center gap-2 text-sm font-semibold">
+                    <CheckCircle2 className="size-4 text-emerald-600" /> Pre-Conversion Checks
+                  </p>
+                  <p className="mt-1.5 text-[13px]">Application {application.application_number} has been created from this lead. No further checks are needed.</p>
+                </div>
+              ) : (
+                <div className={cn('rounded-lg border p-4', checks.data?.eligible ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60')}>
+                  <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                    {checks.data?.eligible ? <CheckCircle2 className="size-4 text-emerald-600" /> : <CircleDashed className="size-4 text-amber-600" />}
+                    Pre-Conversion Checks
+                  </p>
+                  <ul className="grid gap-1.5">
+                    {checks.data?.checks.map((c) => (
+                      <li key={c.key} className="flex gap-2 text-[13px]">
+                        {c.passed ? (
+                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        ) : c.blocking ? (
+                          <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" />
+                        ) : (
+                          <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                        )}
+                        <span>
+                          {c.label}
+                          {c.detail && <span className="block text-xs text-muted-foreground">{c.detail}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {!application && can('leads.convert') && (
                 <div className="flex justify-end gap-2">
