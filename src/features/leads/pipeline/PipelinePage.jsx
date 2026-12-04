@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
-import { ArrowRight, BellRing, ChevronDown, ChevronRight, CircleX, FileText, GraduationCap, History, LayoutGrid, List, Search, Tag, User, Users } from 'lucide-react'
+import { ArrowRight, BellRing, ChevronDown, ChevronRight, CircleX, FileText, GraduationCap, History, Layers, LayoutGrid, List, Search, Tag, User, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -139,7 +139,7 @@ function RecentStageChanges() {
 /** A pipeline filter in the client design: icon, field name and the selected value. */
 function FilterSelect({ icon: Icon, label, value, onChange, children }) {
   return (
-    <div className="relative h-12 min-w-40 rounded-xl border bg-card shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-44">
+    <div className="relative h-12 min-w-36 rounded-xl border bg-card shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-38">
       <Icon className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2" />
       <span aria-hidden className="pointer-events-none absolute top-1.5 left-10 text-[11px] font-semibold">
         {label}
@@ -160,22 +160,22 @@ export function PipelinePage() {
   const [view, setView] = useState('kanban')
   const [search, setSearch] = useState('')
   const debounced = useDebounced(search)
-  const [filters, setFilters] = useState({ program_id: '', lead_source_id: '', assigned_to: '', flag: '' })
+  const [filters, setFilters] = useState({ program_id: '', stage_id: '', lead_source_id: '', assigned_to: '', flag: '' })
   const [move, setMove] = useState({ lead: null, stage: null })
   const [activeLead, setActiveLead] = useState(null)
   const { data, isLoading, error, refetch } = usePipeline({ ...filters, search: debounced })
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor))
   const canMove = can('leads.change_stage')
   const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }))
-  const columns = data?.columns ?? []
+  const columns = (data?.columns ?? []).filter((c) => !filters.stage_id || c.stage.stage_id === Number(filters.stage_id))
   const listRows = columns.flatMap((c) => c.leads)
 
   return (
     <>
       <PageHeader title="Lead Pipeline Management" description="Track and manage prospect progression across recruitment stages." />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-56 flex-1">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-32 flex-1 basis-0">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads (name, email, phone, program…)" className="h-12 rounded-xl bg-card pl-10 shadow-xs" aria-label="Search leads" />
         </div>
@@ -184,6 +184,14 @@ export function PipelinePage() {
           {lookups?.programs.map((p) => (
             <option key={p.program_id} value={p.program_id}>
               {p.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect icon={Layers} label="Pipeline Stage" value={filters.stage_id} onChange={setFilter('stage_id')}>
+          <option value="">All Stages</option>
+          {lookups?.stages.map((s) => (
+            <option key={s.stage_id} value={s.stage_id}>
+              {s.stage_name}
             </option>
           ))}
         </FilterSelect>
