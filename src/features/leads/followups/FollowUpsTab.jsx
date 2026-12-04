@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { CalendarClock, Check, FileText, History, Mail, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, StickyNote, Users } from 'lucide-react'
-import { useOutletContext } from 'react-router'
+import { CalendarClock, Check, Eye, FileText, History, Mail, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, StickyNote, Users } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pill, PriorityBadge, StatusPill } from '@/components/common/badges'
 import { CharCounterTextarea, NativeSelect } from '@/components/common/form'
 import { EmptyState, LoadingBlock, SectionCard } from '@/components/common/layout'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { torontoDateKey } from '@/lib/business-time'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useLookups } from '@/lib/query'
 import { cn } from '@/lib/utils'
@@ -16,6 +18,7 @@ import { useAddNote, useLeadActivity, useLeadCommunications, useLeadNotes, useLe
 import { ActivityTimeline } from '../components/ActivityTimeline'
 import { FollowUpPanel } from './FollowUpPanel'
 import { TaskActionDialog } from './TaskActionDialog'
+import { TaskDetailsDialog } from './TaskDetailsDialog'
 
 const TYPE_ICONS = { Call: Phone, Email: Mail, Meeting: Users, WhatsApp: MessageSquare, 'Document Follow-Up': FileText, Other: CalendarClock }
 
@@ -35,10 +38,13 @@ function FollowUpTable({ lead }) {
   const { data: lookups } = useLookups()
   const [status, setStatus] = useState('')
   const [category, setCategory] = useState('')
+  const [dueOn, setDueOn] = useState('')
+  const [viewing, setViewing] = useState(null)
   const [panel, setPanel] = useState({ open: false, task: null, prompt: false })
   const [action, setAction] = useState({ task: null, mode: null })
   const { data, isLoading } = useLeadTasks(lead.lead_id, { status, category })
   const manage = can('tasks.manage')
+  const tasks = (data?.data ?? []).filter((task) => !dueOn || torontoDateKey(task.due_at) === dueOn)
 
   return (
     <SectionCard
@@ -65,11 +71,17 @@ function FollowUpTable({ lead }) {
             <option key={c}>{c}</option>
           ))}
         </NativeSelect>
+        <Input type="date" aria-label="Due date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="h-8 w-44" />
+        {dueOn && (
+          <Button variant="ghost" size="sm" onClick={() => setDueOn('')}>
+            Clear date
+          </Button>
+        )}
       </div>
       {isLoading ? (
         <LoadingBlock />
-      ) : !data?.data.length ? (
-        <EmptyState title="No follow-ups" description="Add a follow-up to schedule the next action with this lead." />
+      ) : !tasks.length ? (
+        <EmptyState title="No follow-ups" description={dueOn || status || category ? 'No follow-ups match these filters.' : 'Add a follow-up to schedule the next action with this lead.'} />
       ) : (
         <Table>
           <TableHeader className="bg-muted/50 text-[11px] tracking-wide uppercase">
@@ -83,7 +95,7 @@ function FollowUpTable({ lead }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.data.map((task) => {
+            {tasks.map((task) => {
               const Icon = TYPE_ICONS[task.category] ?? CalendarClock
               return (
                 <TableRow key={task.task_id} className={cn('text-[13px]', task.is_overdue && 'bg-red-50/50')}>
@@ -107,6 +119,13 @@ function FollowUpTable({ lead }) {
                     <TaskStatus task={task} />
                   </TableCell>
                   <TableCell>
+                    {!(manage && task.is_open) && (
+                      <div className="flex justify-end">
+                        <Button variant="outline" size="icon-sm" aria-label="View follow-up" onClick={() => setViewing(task)}>
+                          <Eye />
+                        </Button>
+                      </div>
+                    )}
                     {manage && task.is_open && (
                       <div className="flex justify-end gap-1">
                         <Button variant="outline" size="icon-sm" aria-label="Edit follow-up" onClick={() => setPanel({ open: true, task, prompt: false })}>
@@ -128,6 +147,7 @@ function FollowUpTable({ lead }) {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => setViewing(task)}>View details</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setAction({ task, mode: 'reschedule' })}>Reschedule</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setAction({ task, mode: 'escalate' })}>Escalate to manager</DropdownMenuItem>
                             <DropdownMenuSeparator />
@@ -158,6 +178,7 @@ function FollowUpTable({ lead }) {
           setPanel({ open: true, task: null, prompt: true })
         }}
       />
+      <TaskDetailsDialog task={viewing} onClose={() => setViewing(null)} />
     </SectionCard>
   )
 }
@@ -260,7 +281,10 @@ export function FollowUpsTab() {
   const { lead, openLog, openDialog } = useOutletContext()
   const { can } = useAuth()
   const [tab, setTab] = useState('followups')
+  const [showNext, setShowNext] = useState(false)
   const { data: activity } = useLeadActivity(lead.lead_id, { per_page: 4 })
+  const { data: openTasks } = useLeadTasks(lead.lead_id, { status: 'open' })
+  const nextTask = openTasks?.data.find((task) => task.task_id === lead.next_follow_up?.task_id)
 
   return (
     <div className="grid gap-4">
@@ -278,6 +302,9 @@ export function FollowUpsTab() {
             <Icon className="size-4" /> {label}
           </button>
         ))}
+        <Link to={`/leads/${lead.lead_id}/history`} className="flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground">
+          <History className="size-4" /> History
+        </Link>
       </div>
 
       {tab === 'followups' && <FollowUpTable lead={lead} />}
@@ -298,7 +325,12 @@ export function FollowUpsTab() {
                 <p className="font-medium">{lead.next_follow_up.subject}</p>
                 {lead.overdue_task_count > 0 ? <StatusPill status="Overdue" className="mt-1" /> : <StatusPill status="Pending" className="mt-1" />}
                 <p className="mt-1.5 text-xs text-muted-foreground">Due: {formatDateTime(lead.next_follow_up.due_at)}</p>
-                <p className="text-xs text-muted-foreground">Assigned to: {lead.assignee?.name}</p>
+                <p className="text-xs text-muted-foreground">Assigned to: {nextTask?.assignee?.name ?? lead.assignee?.name}</p>
+                {nextTask && (
+                  <button type="button" className="mt-2 text-xs font-semibold text-brand-600 hover:underline" onClick={() => setShowNext(true)}>
+                    View Details →
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -316,6 +348,7 @@ export function FollowUpsTab() {
           )}
         </SectionCard>
       </div>
+      <TaskDetailsDialog task={showNext ? nextTask : null} onClose={() => setShowNext(false)} />
     </div>
   )
 }
